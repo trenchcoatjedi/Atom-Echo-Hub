@@ -4,8 +4,10 @@ ESPHome configuration for an M5Stack Atom Echo with an addressable LED strip, an
 
 ## Media
 
-<img src="front.jpg" alt="Front View" width="400">
-<img src="back.jpg" alt="Bacl View" width="400">
+<img src="hub.gif" alt="In Action" align="center">
+<img src="front.jpg" alt="Front View" align="right" width="400">
+<img src="back.jpg" alt="Bacl View" align="left" width="400">
+
 
 ## Features
 

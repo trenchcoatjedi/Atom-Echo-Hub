@@ -17,8 +17,8 @@ ESPHome configuration for an M5Stack Atom Echo with an addressable LED strip, an
 | Addressable LED strip | WS2812-compatible strip; configured for 10 LEDs by default. Displays selectable effects and event feedback. Usable as a light in Home Assistant|
 | HC-SR501 motion sensor |  Motion can activate the lights and screen when motion-activated mode is enabled and night mode is off. Can also be used as a motion sensor in Home Assistant|
 | SSD1306 128×32 OLED display | Connected over I²C; shows time, temperature, weather, and connection or voice-assistant status. |
-| Voice assistant | Supports on-device wake-word detection or Home Assistant wake-word mode. |
-| Timers and night mode | Includes a configurable lights off timer, night mode, and scheduled night-mode start. |
+| Voice assistant | Supports on-device wake-word detection or Home Assistant wake word mode. |
+| Light Timer and Night Mode | Includes a configurable lights off timer and night mode which can be scheduled. |
 
 ## Bill of Materials
 >Links are for reference only. This is not an endorsement of any retailer or product
@@ -35,7 +35,7 @@ ESPHome configuration for an M5Stack Atom Echo with an addressable LED strip, an
 | Connection | Origin | Connects to | Notes |
 |---|---|---|---|
 | Motion signal | GPIO25 | HC-SR501 `OUT` Pin | Configured as the motion sensor input. |
-| LED data | GPIO21 | WS2812 `DIN` Pin | |
+| LED data | GPIO21 | WS2812 `DIN` Pin | Addressable LED Data |
 | Display SDA | GPIO32 from GROVE / HY2.0-4P connector | SSD1306 `SDA` Pin | I²C data line |
 | Display SCL | GPIO26 from GROVE / HY2.0-4P connector | SSD1306 `SCL` Pin | I²C clock line |
 | Display power | 5V from GROVE / HY2.0-4P connector  | SSD1306 `VCC` Pin | |
@@ -45,13 +45,13 @@ ESPHome configuration for an M5Stack Atom Echo with an addressable LED strip, an
 
 ## Configure Substitutions
 
-Before compiling and flashing, review the YAML substitutions and set up Wi-Fi credentials in ESPHome’s `secrets.yaml`.
+Before compiling and flashing, change the placeholder substitutions in the YAML and set up Wi-Fi credentials in ESPHome’s `secrets.yaml`.
 
 | Substitution | Purpose |
 |---|---|
-| `num_leds` | Number of LEDs in the strip. |
-| `ha_temp` | A Home Assistant temperature entity. |
-| `ha_cond` | A Home Assistant weather-condition entity. |
+| `num_leds` | Number of LEDs in the strip. Required for proper addressing |
+| `ha_temp` | A Home Assistant temperature entity that will display on the screen. |
+| `ha_cond` | A Home Assistant weather-condition entity to display the corresponding weather condition icon on the screen. |
 | `effect` | Initial LED strip effect. Options are None, Slow Pulse, Fast Pulse, Rainbow, Scan, Random Colors, Twinkle, Fireworks, Code Red, Sleigh Ride, Candle Flicker, Dreamy, Police, Dreamy Traveling |
 
 The configuration defines a fallback access point named `Atom Echo Hub Fallback Wifi` if no Wi-Fi credentials are provided.
@@ -64,16 +64,16 @@ The Hub uses the LED strip and onboard LED for some connection and voice-assista
 | Activity | LED strip | Onboard LED | OLED Display |
 |---|---|---|---|
 | Booting/Searching for Wi-Fi Connection | `Scan`, white color | `Slow Pulse` white color | OLED shows "BOOTING" with progress bar |
-| Wi-Fi connects for the first time | Uses the configured initial effect (`Dreamy` by default); the configuration saves the strip state. | No specific effect is assigned. | OLED briefly shows Wi-Fi connected page, then returns to the time page. |
-| Wi-Fi disconnects after a successful connection | `Slow Pulse`, dark orange/amber color. | No specific effect is assigned. | OLED shows the Wi-Fi disconnected page until reconnected. |
-| API client connects | Restores the saved strip state; no new strip color/effect is specified for this event. | Reset to the configured idle LED state (solid white). | OLED shows API connected, then returns to the time page. |
+| Wi-Fi connects for the first time | Uses the configured initial effect (`Dreamy` by default); the configuration saves the strip state. | No effect assigned. | OLED briefly shows Wi-Fi connected page, then returns to the time page. |
+| Wi-Fi disconnects after a successful connection | `Slow Pulse`, orange/amber color. | No effect assigned. | OLED shows the Wi-Fi disconnected page until reconnected. |
+| API client connects | Restores the last LED strip state; no new strip color/effect is specified for this event. | Sets the idle LED state (white). | OLED shows API connected, then returns to the time page. |
 | API client disconnects while Wi-Fi is connected | `Slow Pulse`, yellow color. | `Slow Pulse`, yellow color. | OLED shows “NO API”; wake-word handling is stopped until reconnected. |
 | Voice assistant listening | `Slow Pulse`, blue color. | `Slow Pulse`, blue color. | OLED shows the listening animation. |
-| Speech detection ends / processing begins | `Fast Pulse`, blue color. | `Fast Pulse`, blue color | OLED moves to the thinking page. |
-| Announcement audio is playing | `Rainbow`. | `Rainbow Cycle`. | OLED shows the responding page. |
-| Voice assistant activity ends | Restores the saved strip state. | Reset to the configured idle LED state | OLED returns to the time page. |
-| Voice assistant error | `Code Red` effect | Solid red color | OLED shows error page. |
-| Configurable Button Action Changed | No specific effect assigned. | `Fast Pulse`, white for 1.5 seconds | No changed to display. |
+| Speech detection ends / processing begins | `Fast Pulse`, blue color. | `Fast Pulse`, blue color | OLED shows the thinking animation. |
+| Announcement audio is playing | `Rainbow`. | `Rainbow Cycle`. | OLED shows the responding animation. |
+| Voice assistant activity ends | Restores the last LED strip state. | Reset to the idle LED state (white) | OLED returns to the time page. |
+| Voice assistant error | `Code Red` effect | Solid red color | OLED shows error animation. |
+| Configurable Button Action Changed | No effect assigned. | `Fast Pulse`, white for 1.5 seconds | No change to display. |
 
 ## Switches
 There are user exposed switches with functions that effect the device behavior configurable from Home Assistant.
@@ -88,7 +88,7 @@ There are user exposed switches with functions that effect the device behavior c
 
 ## Button Actions
 
-Single-, double-, and triple-presses of the M5Stack Atom Echo have configurable actions that are set in Home Assistant using **Button 1 Press Action**, **Button 2 Presses Action**, and **Button 3 Presses Action** selects. The available choices are the same for each press count. 
+Single-, double-, and triple-presses of the M5Stack Atom Echo button have configurable actions that are set in Home Assistant using **Button 1 Press Action**, **Button 2 Presses Action**, and **Button 3 Presses Action** selects. The available choices are the same for each press count. 
 
 | Input | Default action | Configurable actions |
 |---|---|---|
@@ -100,7 +100,7 @@ There are three fixed actions that apply when the button is held down for specif
 | Input | Function | Action |
 |---|---|---|
 | Hold for at least 500 ms | Stop Timer | Stop the ringing timer if active; otherwise start wake-word listening | 
-| Hold for at least 5 seconds | Reboot | OLED will display "REBOOT" and LED Strip will show `Fast Pulse` effect with red color. |
+| Hold for at least 5 seconds | Reboot | OLED will display "REBOOT" and LED Strip will show `Fast Pulse` effect with dark orange color. |
 | Hold for at least 10 seconds | Factory Reset | OLED will display "RESET" and LED Strip will show `Fast Pulse` effect with red color. | 
 
 The press-count actions use click timing, while the long holds are separate handlers. A factory reset resets the device including Wi-Fi credentials, so use it only when intended.
@@ -111,7 +111,7 @@ Several timings are configurable in Home Assistant through input numbers.
 
 | Input number | Default | Range | Step | Purpose |
 |---|---:|---:|---:|---|
-| Motion Keep Time | 30 sec | 0–3600 sec | 1 sec | Sets the ESPHome delayed-off interval. A **Motion Keep Time** of 0 seconds disables the delayed-off filter entirely and motion keep time behavior is defaults to the hardware settings of the HC-SR501's jumper and potentiometer.|
+| Motion Keep Time | 30 sec | 0–3600 sec | 1 sec | Sets the ESPHome delayed-off interval. A **Motion Keep Time** of 0 seconds disables the delayed-off filter entirely and motion keep time behavior defaults to the hardware settings of the HC-SR501's jumper and potentiometer.|
 | Light Timer Delay | 30 min | 1–1440 min | 1 min | Sets how long before the light off timer turns the lights off. |
 | Night Mode Duration | 6.5 hrs | 1–24 hrs | 0.25 hr | Sets how long night mode remains active once initiated. |
 | Night Mode Scheduled Start Time | 2230 (10:30 PM) | 0–2359 | 1 | Sets the scheduled night-mode start time in 24-hour `HHMM` format. |
@@ -123,13 +123,14 @@ Several timings are configurable in Home Assistant through input numbers.
 | Motion detected | If **Motion Activated Mode** is on and night mode is off, the device turns on the lights and screen. If Light Off Timer is turned on, lights and screen will turn off after the specified time period |
 | Motion clears | The sensor’s delayed-off interval is configurable through the **Motion Keep Time** input number (default 30 seconds). If Light Off Timer is turned on, he motion handling sequence then turns off the screen and lights. |
 | Scheduled night-mode time | Enters night mode if **Activate Night Mode at Scheduled Time** is enabled and the configured start time matches. |
-| Wi-Fi, API, or voice-assistant activity | The OLED and lights show status indications; the previous strip state is restored after relevant events. |
+| Wi-Fi, API, or voice-assistant activity | The OLED and lights show status indications; the previous LED strip state is restored after event ends. |
 
 ## LED effects
 
+A number of effects are included for the addressable LED strip.
+
 | Effect | Meaning / appearance |
 |---|---|
-| None | No animated effect; static light output. |
 | Slow Pulse | Slowly fades brightness up and down. |
 | Fast Pulse | Rapidly pulses brightness. |
 | Rainbow | Cycles rainbow colors across the strip. |
@@ -143,9 +144,15 @@ Several timings are configurable in Home Assistant through input numbers.
 | Dreamy | Slowly fades between soft, changing colors and brightness. |
 | Police | Alternates red and blue. |
 | Dreamy Traveling | Moves soft color changes along the strip. |
+
+Three effects are included for the Onboard Atom Echo LED
+| Effect | Meaning / appearance |
+|---|---|
+| Slow Pulse | Slowly fades brightness up and down. |
+| Fast Pulse | Rapidly pulses brightness
 | Rainbow Cycle | Cycles the Atom Echo’s onboard LED through rainbow colors. |
 
-Some effects are applied temporarily for events; the configuration saves and restores the strip’s previous state around relevant events.
+Some effects are applied temporarily for events; the configuration saves and restores the LED strip’s previous state around events.
 
 ## Notes
 
@@ -157,7 +164,7 @@ Some effects are applied temporarily for events; the configuration saves and res
 
 - The voice assistant code is nearly entirely derived from the official [ESPHome Wake Word Voice Assistant Project](https://github.com/esphome/wake-word-voice-assistants/blob/main/m5stack-atom-echo/m5stack-atom-echo.yaml)
 
-- The housing is a remix of [this project](https://makerworld.com/en/models/2063557-frame-for-m5stack-atom-echo#profileId-2228227) printed with Anycubic Clear PLA. The print settings use the Octagonal Spiral pattern for the top and bottom surfaces as well as the 100% infill. Supports are recommended for the main body.
+- The housing is a remix of [this project](https://makerworld.com/en/models/2063557-frame-for-m5stack-atom-echo#profileId-2228227) sliced in OrcaSlicer and printed with Anycubic Clear PLA. The print settings use the Octagonal Spiral pattern for the top and bottom surfaces as well as the 100% infill. Supports are recommended for the main body.
 
 ## License
 

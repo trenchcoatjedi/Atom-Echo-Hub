@@ -13,7 +13,7 @@ ESPHome configuration for an M5Stack Atom Echo with an addressable LED strip, an
 
 | Component | Function |
 |---|---|
-| M5Stack Atom Echo | Runs the ESPHome node and provides the physical button, onboard LED, microphone, and speaker. Can be used as a Home Assistant Speaker|
+| M5Stack Atom Echo | Runs the ESPHome node and provides the physical button, integrated addressable LED, microphone, and speaker. Can be used as a Home Assistant Speaker|
 | Addressable LED strip | WS2812-compatible strip; configured for 10 LEDs by default. Displays selectable effects and event feedback. Usable as a light in Home Assistant|
 | HC-SR501 motion sensor |  Motion can activate the lights and screen when motion-activated mode is enabled and night mode is off. Can also be used as a motion sensor in Home Assistant|
 | SSD1306 128×32 OLED display | Connected over I²C; shows time, temperature, weather, and connection or voice-assistant status. |
@@ -59,9 +59,9 @@ The configuration defines a fallback access point named `Atom Echo Hub Fallback 
 
 ## Activity indicators
 
-The Hub uses the LED strip and onboard LED for some connection and voice-assistant events. The OLED screen also displays status text or graphics. Indicators may be temporary, and the previous LED strip state is restored after relevant events.
+The Hub uses the LED strip and the integrated Atom Echo LED for some connection and voice-assistant events. The OLED screen also displays status text or graphics. Indicators may be temporary, and the previous LED strip state is restored after relevant events.
 
-| Activity | LED strip | Onboard LED | OLED Display |
+| Activity | LED strip | Atom Echo LED | OLED Display |
 |---|---|---|---|
 | Booting/Searching for Wi-Fi Connection | `Scan`, white color | `Slow Pulse` white color | OLED shows "BOOTING" with progress bar |
 | Wi-Fi connects for the first time | Uses the configured initial effect (`Dreamy` by default); the configuration saves the strip state. | No effect assigned. | OLED briefly shows Wi-Fi connected page, then returns to the time page. |
@@ -145,12 +145,12 @@ A number of effects are included for the addressable LED strip.
 | Police | Alternates red and blue. |
 | Dreamy Traveling | Moves soft color changes along the strip. |
 
-Three effects are included for the Onboard Atom Echo LED
+Three effects are included for the integrated Atom Echo LED
 | Effect | Meaning / appearance |
 |---|---|
 | Slow Pulse | Slowly fades brightness up and down. |
 | Fast Pulse | Rapidly pulses brightness
-| Rainbow Cycle | Cycles the Atom Echo’s onboard LED through rainbow colors. |
+| Rainbow Cycle | Cycles the Atom Echo’s LED through rainbow colors. |
 
 Some effects are applied temporarily for events; the configuration saves and restores the LED strip’s previous state around events.
 

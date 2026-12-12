@@ -50,8 +50,8 @@ Before compiling and flashing, change the placeholder substitutions in the YAML 
 | Substitution | Purpose |
 |---|---|
 | `num_leds` | Number of LEDs in the strip. Required for proper addressing |
-| `ha_temp` | A Home Assistant temperature entity that will display on the screen. |
-| `ha_cond` | A Home Assistant weather-condition entity to display the corresponding weather condition icon on the screen. |
+| `ha_temp` | A Home Assistant temperature entity that will display on the screen. This is piped to a text sensor as a string and will be in whatever unit (C/F) that Home Assistant is configured for. The text sensor is internal so it will not create a duplicate entity in Home Assistant. |
+| `ha_cond` | A Home Assistant weather-condition entity to display the corresponding weather condition icon on the screen. The text sensor is internal so it will not create a duplicate entity in Home Assistant. |
 | `effect` | Initial LED strip effect. Options are None, Slow Pulse, Fast Pulse, Rainbow, Scan, Random Colors, Twinkle, Fireworks, Code Red, Sleigh Ride, Candle Flicker, Dreamy, Police, Dreamy Traveling |
 
 The configuration defines a fallback access point named `Atom Echo Hub Fallback Wifi` if no Wi-Fi credentials are provided.
@@ -157,6 +157,7 @@ Some effects are applied temporarily for events; the configuration saves and res
 ## Notes
 
 - The YAML specifies ESPHome minimum version `2026.11.0` and the ESP-IDF framework.
+- Time can be displayed on the screen in 24 hour or AM/PM formats. If AM/PM is selected, the screen does not display AM or PM after the time.
 - Night Mode overrides Motion Activated mode. The lights and screen can be manually turned on while in night mode however.
 - This is a large ESPHome project that uses most of the flash. Adding additional memory-intensive ESPHome components such as bluetooth proxy is not possible.
 

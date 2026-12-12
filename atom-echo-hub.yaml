@@ -596,20 +596,12 @@ display:
           }
      - id: rebooting
        lambda: |-
-        if (!id(screen_enabled).state) {
-        return;
-        }
-      
         it.rectangle(0, 0, 128, 32);
       
         it.printf(64, 16, id(clock_font), TextAlign::CENTER, "REBOOT");
         
      - id: resetting
        lambda: |-
-        if (!id(screen_enabled).state) {
-        return;
-        }
-      
         it.rectangle(0, 0, 128, 32);
       
         it.printf(64, 16, id(clock_font), TextAlign::CENTER, "RESET");

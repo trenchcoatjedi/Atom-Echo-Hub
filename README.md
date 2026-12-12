@@ -3,13 +3,13 @@
 ESPHome configuration for an M5Stack Atom Echo with an addressable LED strip, an HC-SR501 motion sensor, an OLED status display, and voice-assistant features. It uses Home Assistant for time, temperature, and weather-condition data. A bill of materials, wiring schema and 3D printable housing is also provided.
 
 ## Media
-
-<img src="hub.gif" alt="In Action" align="center">
-<img src="front.jpg" alt="Front View" align="right" width="400">
-<img src="back.jpg" alt="Bacl View" align="left" width="400">
-
-
-## Features
+<table>
+  <tr>
+    <td><img src="front.jpg" alt="Back View" width="400"></td>
+    <td><img src="hub.gif" alt="In Action"></td>
+    <td><img src="back.jpg" alt="Front View" width="400"></td>
+  </tr>
+</table>
 
 | Component | Function |
 |---|---|

@@ -100,8 +100,8 @@ There are three fixed actions that apply when the button is held down for specif
 | Input | Function | Action |
 |---|---|---|
 | Hold for at least 500 ms | Stop Timer | Stop the ringing timer if active; otherwise start wake-word listening | 
-| Hold for at least 5 seconds | Reboot | OLED will display "REBOOTING" and LED Strip will show `Fast Pulse` effect with red color. |
-| Hold for at least 10 seconds | Factory Reset | OLED will display "RESETTING" and LED Strip will show `Fast Pulse` effect with red color. | 
+| Hold for at least 5 seconds | Reboot | OLED will display "REBOOT" and LED Strip will show `Fast Pulse` effect with red color. |
+| Hold for at least 10 seconds | Factory Reset | OLED will display "RESET" and LED Strip will show `Fast Pulse` effect with red color. | 
 
 The press-count actions use click timing, while the long holds are separate handlers. A factory reset resets the device including Wi-Fi credentials, so use it only when intended.
 

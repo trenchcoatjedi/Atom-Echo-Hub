@@ -1,0 +1,1726 @@
+substitutions:
+  name: atom-echo-hub
+  friendly_name: Atom Echo Hub
+  num_leds: 10                 # Change to the number of LEDs in the strip
+  ha_temp: sensor.temperature  # Change to an actual Home Assistant Temperature entity
+  ha_cond: sensor.condition    # Change to an actual Home Assistant Weather Condition entity
+  effect: Dreamy               # Initial LED strip effect. Options are: None, Slow Pulse, Fast Pulse, Rainbow, Scan, Random Colors, Twinkle, Fireworks, Code Red, Sleigh Ride, Candle Flicker, Dreamy, Police, Dreamy Traveling
+
+esp32:
+  board: m5stack-atom
+  cpu_frequency: 240MHz
+  framework:
+    type: esp-idf
+    advanced:
+      sram1_as_iram: true
+      flash_chip: gd
+      
+api:
+  encryption:
+    key: super_secret_encryption_key  # Generate real encryption key or use secrets.yaml
+  
+preferences:
+  flash_write_interval: 24h
+  
+time:
+  - platform: homeassistant
+    update_interval: 1h
+    id: ha_time
+    on_time_sync:
+      then:
+        - lambda: |-
+            id(time_synced) = true;
+    on_time:
+      - seconds: 0
+        then:
+          - if:
+              condition:
+                - lambda: |
+                    auto now = id(ha_time).now();
+                    int value = (int) id(night_mode_start).state;
+                    int hour = value / 100;
+                    int minute = value % 100;
+                    return now.is_valid()
+                        && hour <= 23
+                        && minute <= 59
+                        && now.hour == hour
+                        && now.minute == minute;
+                - switch.is_on: schedule_night_mode
+              then:
+                - switch.turn_on: night_mode
+
+wifi:
+  ssid: !secret wifi_ssid          # use wifi credentials from ESPHome secrets (default) or replace with SSID
+  password: !secret wifi_password  # use wifi credentials from ESPHome secrets (default) or replace with password
+  ap:
+    ssid: Atom Echo Hub Fallback Wifi
+  on_connect:
+    then:
+      - display.page.show: wifi_connected
+      - if:
+          condition:
+            lambda: return !id(wifi_connected_once);
+          then:
+            - light.turn_on:
+                id: led_strip
+                effect: ${effect}
+            - script.execute: reset_led
+            - script.execute: save_led_strip_state  
+          else:
+            - script.execute: reset_led
+            - script.execute: restore_led_strip_state
+      - lambda: |-
+          if (id(wifi_disconnected_after_connect)) {
+            id(wifi_reconnected) = true;
+          } else {
+          }
+          id(wifi_connected_once) = true;
+      - delay: 4s  
+      - display.page.show: current_time
+  on_disconnect:
+    then:
+      - lambda: |-
+          if (id(wifi_connected_once)) {
+            id(wifi_disconnected_after_connect) = true;
+          }
+      - script.execute: save_led_strip_state
+      - display.page.show: wifi_disconnected      
+      - light.turn_on:
+            id: led_strip
+            effect: Slow Pulse
+            red: 100%
+            green: 50%
+            blue: 0%           
+
+captive_portal:
+  
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.11.0
+  on_boot:
+    - then:
+        - display.page.show: boot
+        - light.turn_on:
+            id: led_strip
+            effect: Scan
+            red: 100%
+            green: 100%
+            blue: 100%
+        - light.turn_on:
+            id: led
+            effect: Slow Pulse
+            red: 100%
+            green: 100%
+            blue: 100%
+         
+ota:
+  - platform: esphome
+    id: ota_esphome
+    encryption: 
+
+font:
+  - file: "gfonts://Open Sans"
+    id: sans_16
+    size: 16  
+    glyphs: "0123456789° ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  - file: "gfonts://Open Sans"
+    id: sans_12
+    size: 12  
+    glyphs: "ABCDEFGHIJKLMNOPQRSTUVWXYZ "
+  - file: "gfonts://Open Sans"    
+    id: clock_font
+    size: 26
+    glyphs: "0123456789: ?ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  - file: "https://github.com/Pictogrammers/pictogrammers.github.io/raw/refs/heads/main/@mdi/font/7.4.47/fonts/materialdesignicons-webfont.ttf"
+    id: mdi
+    size: 26  
+    glyphs:
+      - "\U000F0594" # clear-night
+      - "\U000F0590" # cloudy
+      - "\U000F0591" # fog 
+      - "\U000F0592" # hail
+      - "\U000F0593" # lightning
+      - "\U000F067E" # lightning-rainy
+      - "\U000F0595" # partlycloudy
+      - "\U000F0596" # pouring
+      - "\U000F0597" # rainy 
+      - "\U000F0598" # snowy
+      - "\U000F067F" # snowy-rainy
+      - "\U000F0599" # sunny
+      - "\U000F059D" # windy
+      - "\U000F059E" # windy-variant
+      - "\U000F0026" # exceptional        
+image:
+  - platform: file
+    file: https://thesvg.org/icons/home-assistant/default.svg
+    id: ha_favicon
+    resize: 32x32
+    type: BINARY         
+    
+text_sensor:
+  - platform: homeassistant
+    id: temp
+    internal: true
+    entity_id: ${ha_temp}
+    filters:
+     - lambda: |-
+          if (x == "nan" || x == "NaN" || x == "NAN") {
+            return {};
+          }
+          return x;
+  - platform: homeassistant
+    id: cond
+    internal: true
+    entity_id: ${ha_cond}
+    filters:
+     - lambda: |-
+          if (x == "nan" || x == "NaN" || x == "NAN") {
+            return {};
+          }
+          return x;
+  
+i2c:
+  sda: GPIO32
+  scl: GPIO26
+  frequency: 400kHz
+    
+display:
+  - platform: ssd1306_i2c
+    model: "SSD1306 128x32"
+    address: 0x3c
+    update_interval: 100ms
+    pages:
+     - id: current_time
+       lambda: |-
+        if (!id(screen_enabled).state) {
+        return;
+        }
+      
+        it.rectangle(0, 0, 128, 32);
+         
+        if (!id(time_synced)) {
+          it.print(64, 10, id(sans_12), TextAlign::TOP_CENTER, "TIME SYNCHING");
+          return;
+        }
+      
+        auto now = id(ha_time).now();
+      
+        int hour = now.hour;
+        if (id(clock_format).current_option() == "AM/PM") {
+          hour = hour % 12;
+          if (hour == 0) {
+            hour = 12;
+          }
+        }
+        float temp_value = atof(id(temp).state.c_str());
+        it.printf(3, 16, id(sans_16), TextAlign::CENTER_LEFT,
+          "%.0f°", temp_value);
+        it.printf(60, 15, id(clock_font), TextAlign::CENTER_RIGHT, "%d", hour);
+      
+        if ((millis() / 500) % 2 == 0) {
+          it.printf(64, 15, id(clock_font), TextAlign::CENTER, ":");
+        }
+      
+        it.printf(68, 15, id(clock_font), TextAlign::CENTER_LEFT,
+              "%02d", now.minute);
+
+        std::string condition = id(cond).state;
+        if (condition == "clear-night") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0594");      
+        } else if (condition == "cloudy") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0590"); 
+        } else if (condition == "fog") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0591"); 
+        } else if (condition == "hail") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0592"); 
+        } else if (condition == "lightning") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0593");
+        } else if (condition == "lightning-rainy") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F067E");
+        } else if (condition == "partlycloudy") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0595");
+        } else if (condition == "pouring") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0596");
+        } else if (condition == "rainy") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0597");
+        } else if (condition == "snowy") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0598");
+        } else if (condition == "snowy-rainy") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F067F");
+        } else if (condition == "sunny") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0599");
+        } else if (condition == "windy") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F059D");
+        } else if (condition == "windy-variant") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F059E");
+        } else if (condition == "exceptional") {
+        it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0026");
+        } else {
+        it.printf(125, 16, id(clock_font), TextAlign::CENTER_RIGHT, "?");
+        }
+           
+     - id: boot
+       lambda: |-
+        const int x = 5;
+        const int y = 5;
+        const int bar_width = 118;
+        const int bar_height = 22;
+  
+        // Repeat a 0–100% fill cycle every 2 seconds.
+        const float progress = (millis() % 2000) / 2000.0f;
+        const int inner_width = bar_width - 2;
+        const int fill_width = (int)(inner_width * progress);
+  
+        it.rectangle(x, y, bar_width, bar_height);
+        if (fill_width > 0) {
+          it.filled_rectangle(x + 1, y + 1, fill_width, bar_height - 2);
+        }
+        it.printf(64, 16, id(sans_16), TextAlign::CENTER, "BOOTING");
+        
+     - id: wifi_disconnected
+       lambda: |-
+          if (!id(screen_enabled).state) {
+          return;
+          }
+                auto draw_wifi = [&](int x) {
+                // Outer signal arc
+                it.line(x + 4, 11, x + 8, 7);
+                it.line(x + 8, 7, x + 16, 4);
+                it.line(x + 16, 4, x + 24, 7);
+                it.line(x + 24, 7, x + 28, 11);
+        
+                // Middle signal arc
+                it.line(x + 9, 16, x + 12, 13);
+                it.line(x + 12, 13, x + 16, 11);
+                it.line(x + 16, 11, x + 20, 13);
+                it.line(x + 20, 13, x + 23, 16);
+        
+                // Inner signal arc
+                it.line(x + 13, 21, x + 16, 18);
+                it.line(x + 16, 18, x + 19, 21);
+        
+                // Signal dot
+                it.filled_circle(x + 16, 27, 2);
+              };
+        
+              draw_wifi(0);
+              draw_wifi(96);
+              it.printf(64, 12, id(sans_12), TextAlign::TOP_CENTER, "DISCONNECTED");
+     - id: wifi_connected
+       lambda: |-
+          if (!id(screen_enabled).state) {
+          return;
+          }
+              auto draw_wifi = [&](int x) {
+                // Outer signal arc
+                it.line(x + 4, 11, x + 8, 7);
+                it.line(x + 8, 7, x + 16, 4);
+                it.line(x + 16, 4, x + 24, 7);
+                it.line(x + 24, 7, x + 28, 11);
+        
+                // Middle signal arc
+                it.line(x + 9, 16, x + 12, 13);
+                it.line(x + 12, 13, x + 16, 11);
+                it.line(x + 16, 11, x + 20, 13);
+                it.line(x + 20, 13, x + 23, 16);
+        
+                // Inner signal arc
+                it.line(x + 13, 21, x + 16, 18);
+                it.line(x + 16, 18, x + 19, 21);
+        
+                // Signal dot
+                it.filled_circle(x + 16, 27, 2);
+              };
+        
+              draw_wifi(0);
+              draw_wifi(96);
+              it.printf(64, 12, id(sans_12), TextAlign::TOP_CENTER, "CONNECTED");
+     - id: api_connected
+       lambda: |-
+          if (!id(screen_enabled).state) {
+          return;
+          }
+          it.image(0, 0, id(ha_favicon));
+          it.image(96, 0, id(ha_favicon));
+          it.printf(64, 10, id(sans_12), TextAlign:: TOP_CENTER, "READY");
+
+     - id: api_disconnected
+       lambda: |-
+          if (!id(screen_enabled).state) {
+          return;
+          }
+          it.image(0, 0, id(ha_favicon));
+          it.image(96, 0, id(ha_favicon));
+          it.printf(64, 10, id(sans_12), TextAlign:: TOP_CENTER, "NO API");
+
+     - id: listening
+       lambda: |-
+          if (!id(screen_enabled).state) {
+          return;
+          }
+          const float pi = 3.14159265f;
+          const uint32_t cycle_ms = 1500;
+          const float t = (millis() % cycle_ms) / (float) cycle_ms;
+          const float phase = t * 2.0f * pi;
+        
+          const int end_x = 110;
+          const int meatus_y = 15;
+          const float start_amplitude = 4.0f;
+        
+          // Two animated waves converge and taper to the ear meatus.
+          int prev_x = 0;
+          int prev_y1 = 10 + (int)(start_amplitude * sinf(phase));
+          int prev_y2 = 22 + (int)(start_amplitude * sinf(phase + pi));
+        
+          for (int x_coord = 1; x_coord <= end_x; x_coord++) {
+            float progress = x_coord / (float) end_x;
+            float amplitude = start_amplitude * (1.0f - progress);
+            float angle = phase - x_coord * 0.22f;
+        
+            float center_y1 = 10.0f + (meatus_y - 10.0f) * progress;
+            float center_y2 = 22.0f + (meatus_y - 22.0f) * progress;
+        
+            int wave_y1 = (int)(center_y1 + amplitude * sinf(angle));
+            int wave_y2 = (int)(center_y2 + amplitude * sinf(angle + pi));
+        
+            it.line(prev_x, prev_y1, x_coord, wave_y1);
+            it.line(prev_x, prev_y2, x_coord, wave_y2);
+        
+            prev_x = x_coord;
+            prev_y1 = wave_y1;
+            prev_y2 = wave_y2;
+          }
+        
+          // Ear outline.
+          const int ear[][2] = {
+            {99, 5}, {104, 3}, {111, 4}, {116, 8}, {118, 13},
+            {117, 18}, {114, 21}, {111, 23}, {109, 27}, {106, 29},
+            {103, 28}, {102, 25}, {104, 22}, {108, 20}, {110, 17},
+            {110, 13}, {108, 10}, {104, 9}, {101, 11}, {101, 14}
+          };
+        
+          for (int i = 0; i < 19; i++) {
+            it.line(ear[i][0], ear[i][1], ear[i + 1][0], ear[i + 1][1]);
+          }
+        
+          // Inner ear detail.
+          it.line(105, 13, 107, 15);
+          it.line(107, 15, 106, 18);
+          it.line(106, 18, 103, 20);
+          it.line(103, 20, 102, 23);
+
+     - id: thinking
+       lambda: |-
+          if (!id(screen_enabled).state) {
+          return;
+          }
+          const uint32_t cycle_ms = 2000;
+          const float t = (millis() % cycle_ms) / (float) cycle_ms;
+    
+          // Brain outline, kept within x=3..31 and y=3..29.
+          const int brain[][2] = {
+            {17, 4}, {13, 4}, {10, 6}, {8, 6}, {5, 9}, {5, 12},
+            {3, 14}, {4, 17}, {4, 21}, {7, 24}, {8, 27}, {12, 28},
+            {15, 27}, {18, 29}, {21, 27}, {25, 27}, {28, 24},
+            {29, 20}, {28, 17}, {30, 14}, {28, 11}, {28, 9},
+            {25, 6}, {22, 6}, {19, 4}, {17, 4}
+          };
+    
+          for (int i = 0; i < 25; i++) {
+            it.line(brain[i][0], brain[i][1],
+                    brain[i + 1][0], brain[i + 1][1]);
+          }
+    
+          // Brain folds.
+          it.line(16, 5, 15, 9);
+          it.line(15, 9, 17, 12);
+          it.line(17, 12, 15, 16);
+          it.line(15, 16, 17, 20);
+          it.line(17, 20, 15, 26);
+          it.line(8, 10, 12, 10);
+          it.line(12, 10, 14, 13);
+          it.line(7, 18, 11, 17);
+          it.line(11, 17, 14, 19);
+          it.line(20, 9, 24, 10);
+          it.line(20, 15, 24, 14);
+          it.line(20, 21, 24, 22);
+          
+          // cloud animation
+          const int cloud_x[] = {
+            -10, -10, -8, -6, -5, -3, 0, 3, 5, 7, 9, 10,
+             10, 9, 7, 5, 2, -2, -5, -7, -9, -10
+          };
+          const int cloud_y[] = {
+              1,  0, -2, -3, -5, -6, -6, -5, -3, -3, -1,  1,
+              3,  5,  6,  6,  6,  6,  5,  4,  3,  1
+          };
+
+          const int cx[] = {43, 78, 112};
+          const int cy = 16;
+          const float scale[] = {0.60f, 0.90f, 1.15f};
+          const float appear_at[] = {0.15f, 0.45f, 0.75f};
+
+          for (int cloud = 0; cloud < 3; cloud++) {
+            if (t >= appear_at[cloud]) {
+              for (int i = 0; i < 21; i++) {
+                int x1 = cx[cloud] + (int)(cloud_x[i] * scale[cloud]);
+                int y1 = cy + (int)(cloud_y[i] * scale[cloud]);
+                int x2 = cx[cloud] + (int)(cloud_x[i + 1] * scale[cloud]);
+                int y2 = cy + (int)(cloud_y[i + 1] * scale[cloud]);
+                it.line(x1, y1, x2, y2);
+              }
+            }
+          }
+     - id: responding
+       lambda: |-
+          if (!id(screen_enabled).state) {
+          return;
+          }
+          const float pi = 3.14159265f;
+          const float t = (millis() % 2000) / 2000.0f;
+          const float phase = t * 2.0f * pi;
+          const float max_amplitude =
+              3.0f + 1.5f * (0.5f + 0.5f * sinf(phase));
+        
+          const int start_x = 22;
+          const int end_x = 127;
+          const float center_y1 = 10.0f;
+          const float center_y2 = 22.0f;
+        
+          // Waves expand outward from the speaker, growing in amplitude.
+          int prev_x = start_x;
+          int prev_y1 = (int)center_y1;
+          int prev_y2 = (int)center_y2;
+        
+          for (int x_coord = start_x + 1; x_coord <= end_x; x_coord++) {
+            float progress = (x_coord - start_x) / (float)(end_x - start_x);
+            float amplitude = max_amplitude * progress;
+            float angle = phase - (x_coord - start_x) * 0.22f;
+        
+            int wave_y1 = (int)(center_y1 + amplitude * sinf(angle));
+            int wave_y2 = (int)(center_y2 + amplitude * sinf(angle + pi));
+        
+            it.line(prev_x, prev_y1, x_coord, wave_y1);
+            it.line(prev_x, prev_y2, x_coord, wave_y2);
+        
+            prev_x = x_coord;
+            prev_y1 = wave_y1;
+            prev_y2 = wave_y2;
+          }
+        
+          // Draw the speaker over the wave origins.
+          it.rectangle(3, 9, 8, 14);
+          it.line(11, 9, 22, 4);
+          it.line(22, 4, 22, 28);
+          it.line(22, 28, 11, 23);
+          it.line(11, 23, 11, 9);
+     - id: error
+       lambda: |-
+          if (!id(screen_enabled).state) {
+          return;
+          }
+          const uint32_t cycle_ms = 2000;
+          const uint32_t elapsed = millis() % cycle_ms;
+        
+          if (elapsed < 2000) {
+            const int total_marks = 14;
+            const int marks_to_draw = (int)(elapsed * total_marks / 2000);
+        
+            for (int i = 0; i < marks_to_draw; i++) {
+              uint32_t h = (uint32_t)(i + 1) * 2654435761UL;
+              h ^= h >> 13;
+              h *= 1274126177UL;
+              h ^= h >> 16;
+        
+              // Spread marks across two rows, with a little random variation.
+              const int jitter_x = (int)((h >> 4) % 5) - 2;
+              const int jitter_y = (int)((h >> 9) % 3) - 1;
+              const int cx = 10 + (i % 7) * 18 + jitter_x;
+              const int cy = (i < 7 ? 9 : 23) + jitter_y;
+              const int rotation = (h >> 16) & 3;
+        
+              // Vary glyph size from 1.0x to 1.5x.
+              const float scale = 1.0f + ((h >> 20) % 6) * 0.1f;
+        
+              auto draw_segment = [&](int x1, int y1, int x2, int y2) {
+                int rx1, ry1, rx2, ry2;
+        
+                if (rotation == 0) {
+                  rx1 = x1;  ry1 = y1;
+                  rx2 = x2;  ry2 = y2;
+                } else if (rotation == 1) {
+                  rx1 = -y1; ry1 = x1;
+                  rx2 = -y2; ry2 = x2;
+                } else if (rotation == 2) {
+                  rx1 = -x1; ry1 = -y1;
+                  rx2 = -x2; ry2 = -y2;
+                } else {
+                  rx1 = y1;  ry1 = -x1;
+                  rx2 = y2;  ry2 = -x2;
+                }
+        
+                it.line(
+                  cx + (int)(rx1 * scale), cy + (int)(ry1 * scale),
+                  cx + (int)(rx2 * scale), cy + (int)(ry2 * scale)
+                );
+              };
+        
+              // Question-mark curve.
+              draw_segment(-3, -4, -2, -5);
+              draw_segment(-2, -5,  1, -5);
+              draw_segment( 1, -5,  3, -3);
+              draw_segment( 3, -3,  3, -1);
+              draw_segment( 3, -1,  0,  1);
+              draw_segment( 0,  1,  0,  2);
+        
+              // Dot, rotated and scaled along with the question mark.
+              int dot_x = 0;
+              int dot_y = 4;
+              if (rotation == 1) {
+                dot_x = -4;
+                dot_y = 0;
+              } else if (rotation == 2) {
+                dot_x = 0;
+                dot_y = -4;
+              } else if (rotation == 3) {
+                dot_x = 4;
+                dot_y = 0;
+              }
+        
+              it.draw_pixel_at(
+                cx + (int)(dot_x * scale),
+                cy + (int)(dot_y * scale)
+              );
+            }
+          }
+     - id: rebooting
+       lambda: |-
+        if (!id(screen_enabled).state) {
+        return;
+        }
+      
+        it.rectangle(0, 0, 128, 32);
+      
+        it.printf(64, 16, id(clock_font), TextAlign::CENTER, "REBOOT");
+        
+     - id: resetting
+       lambda: |-
+        if (!id(screen_enabled).state) {
+        return;
+        }
+      
+        it.rectangle(0, 0, 128, 32);
+      
+        it.printf(64, 16, id(clock_font), TextAlign::CENTER, "RESET");
+        
+                
+button:
+  - platform: factory_reset
+    id: factory_reset_btn
+    name: Factory Reset
+    entity_category: diagnostic
+    disabled_by_default: true
+  - platform: restart
+    id: reboot
+    name: Reboot
+    entity_category: diagnostic
+
+i2s_audio:
+  - id: i2s_audio_bus
+    i2s_lrclk_pin: GPIO33
+    i2s_bclk_pin: GPIO19
+
+microphone:
+  - platform: i2s_audio
+    id: echo_microphone
+    i2s_din_pin: GPIO23
+    adc_type: external
+    pdm: true
+    sample_rate: 16000
+    correct_dc_offset: true
+
+speaker:
+  - platform: i2s_audio
+    id: echo_speaker
+    i2s_dout_pin: GPIO22
+    dac_type: external
+    bits_per_sample: 16bit
+    sample_rate: 16000
+    channel: stereo  
+    buffer_duration: 60ms
+
+media_player:
+  - platform: speaker
+    name: None
+    id: echo_media_player
+    volume_initial: 85%
+    announcement_pipeline:
+      speaker: echo_speaker
+      format: WAV
+    buffer_size: 6000
+    volume_min: 0.4
+    files:
+      - id: timer_finished_wave_file
+        file: https://github.com/esphome/wake-word-voice-assistants/raw/main/sounds/timer_finished.wav
+    on_announcement:
+      - if:
+          condition:
+            - microphone.is_capturing:
+          then:
+            - script.execute: stop_wake_word
+      - script.execute: save_led_strip_state
+      - light.turn_on:
+          id: led
+          brightness: 100%
+          effect: Rainbow Cycle
+      - light.turn_on:
+          id: led_strip
+          brightness: 75%
+          effect: Rainbow     
+      - display.page.show: responding             
+    on_idle:
+      - script.execute: restore_led_strip_state
+      - script.execute: start_wake_word
+      - script.execute: reset_led
+      - display.page.show: current_time  
+
+voice_assistant:
+  id: va
+  micro_wake_word:
+  microphone:
+    microphone: echo_microphone
+    channels: 0
+    gain_factor: 4
+  media_player: echo_media_player
+  noise_suppression_level: 2
+  auto_gain: 31dBFS
+  on_listening:
+    - script.execute: save_led_strip_state
+    - light.turn_on:
+        id: led
+        blue: 100%
+        red: 0%
+        green: 0%
+        effect: "Slow Pulse"
+    - light.turn_on:
+        id: led_strip
+        effect: "Slow Pulse"
+        blue: 100%
+        red: 0%
+        green: 0%        
+    - display.page.show: listening    
+  on_stt_vad_end:
+    - light.turn_on:
+        id: led
+        blue: 100%
+        red: 0%
+        green: 0%
+        effect: "Fast Pulse"
+    - light.turn_on:
+        id: led_strip
+        blue: 100%
+        red: 0%
+        green: 0%
+        effect: "Fast Pulse"    
+    - display.page.show: thinking
+  on_tts_start:
+    - light.turn_on:
+        id: led
+        effect: Rainbow Cycle
+    - light.turn_on:
+        id: led_strip
+        effect: Rainbow     
+    - display.page.show: responding    
+  on_end:
+    # Handle the "nevermind" case where there is no announcement
+    - script.execute: reset_led
+    - script.execute: restore_led_strip_state
+    - display.page.show: current_time
+    - wait_until:
+        condition:
+          - media_player.is_announcing:
+        timeout: 0.5s
+    # Restart only mWW if enabled; streaming wake words automatically restart
+    - if:
+        condition:
+          - lambda: |-
+              return id(wake_word_engine_location).current_option() == "On device";
+        then:
+          - wait_until:
+              - and:
+                  - not:
+                      voice_assistant.is_running:
+                  - not:
+                      speaker.is_playing:
+          - lambda: id(va).set_use_wake_word(false);
+          - micro_wake_word.start:
+  on_error:
+    - display.page.show: error
+    - light.turn_on:
+        id: led
+        red: 100%
+        green: 0%
+        blue: 0%
+        brightness: 100%
+        effect: none
+    - light.turn_on:
+        id: led_strip
+        effect: Code Red        
+    - delay: 4s
+    - script.execute: reset_led
+    - script.execute: restore_led_strip_state
+    - display.page.show: current_time  
+  on_client_connected:
+    - script.execute: restore_led_strip_state  
+    - script.execute: reset_led   
+    - display.page.show: api_connected
+    - delay: 4s
+    - script.execute: start_wake_word  
+    - display.page.show: current_time
+  on_client_disconnected:
+      - if:
+          condition:
+            wifi.connected:
+          then:     
+            - script.execute: save_led_strip_state
+            - light.turn_on:
+                id: led_strip
+                red: 100%
+                green: 75%
+                blue: 0%
+                effect: Slow Pulse
+            - light.turn_on:
+                id: led
+                red: 100%
+                green: 75%
+                blue: 0%
+                effect: Slow Pulse
+            - script.execute: stop_wake_word
+            - display.page.show: api_disconnected
+  on_timer_finished:
+    - script.execute: stop_wake_word
+    - wait_until:
+        not:
+          microphone.is_capturing:
+    - switch.turn_on: timer_ringing
+    - light.turn_on:
+        id: led
+        red: 0%
+        green: 100%
+        blue: 0%
+        brightness: 100%
+        effect: "Fast Pulse"
+    - wait_until:
+        - switch.is_off: timer_ringing
+    - light.turn_off: led
+    - switch.turn_off: timer_ringing
+      
+micro_wake_word:
+  on_wake_word_detected:
+    - voice_assistant.start:
+        wake_word: !lambda return wake_word;
+  vad:
+  models:
+    - model: okay_nabu
+      id: okay_nabu
+    - model: hey_mycroft
+      id: hey_mycroft
+    - model: hey_jarvis
+      id: hey_jarvis
+      
+number:
+  - platform: template
+    id: off_delay
+    entity_category: config    
+    name: "Motion Keep Time"
+    unit_of_measurement: "sec"
+    min_value: 0       # delayed_off filter disabled; keep time defaults to HC-SR501 settings using jumper and potentiometer
+    max_value: 3600    # 1 hour
+    step: 1
+    mode: box
+    optimistic: true
+    restore_value: true
+    icon: mdi:counter
+    initial_value: 30 
+  - platform: template
+    name: "Light Timer Delay"
+    id: light_timer
+    entity_category: config    
+    icon: mdi:counter
+    unit_of_measurement: "min"
+    optimistic: true
+    restore_value: true
+    initial_value: 30
+    min_value: 1
+    max_value: 1440
+    step: 1
+    mode: box      
+  - platform: template
+    name: "Night Mode Duration"
+    id: night_mode_duration
+    entity_category: config    
+    icon: mdi:counter
+    unit_of_measurement: "hrs"
+    optimistic: true
+    restore_value: true
+    initial_value: 6.5
+    min_value: 1
+    max_value: 24
+    step: 0.25
+    mode: box     
+  - platform: template
+    name: "Night Mode Scheduled Start Time (HHMM 24 hr format)"
+    id: night_mode_start
+    optimistic: true
+    icon: mdi:counter
+    entity_category: config
+    restore_value: true
+    initial_value: 2230
+    min_value: 0
+    max_value: 2359
+    step: 1
+    mode: box    
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO25
+      mode:
+        input: true
+    name: Motion
+    id: motion
+    device_class: motion  
+    filters: 
+      delayed_off: !lambda |-
+          return static_cast<uint32_t>(id(off_delay).state * 1000);
+    on_state:
+      then:
+        - script.execute: motion_detected  
+  - platform: gpio
+    pin:
+      number: GPIO39
+      inverted: true
+    name: Atom Echo Button
+    id: echo_button
+    on_multi_click:
+      - timing:
+          - ON for 50ms to 500ms
+          - OFF for at least 400ms   # single press
+        then:
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle LED Strip";'
+              then:
+                - light.toggle: led_strip
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Onboard LED";'
+              then:
+                - light.toggle: led          
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Screen";'
+              then:
+                - switch.toggle: screen_enabled
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Next LED Strip Effect";'
+              then:
+                - light.effect.next: led_strip
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Motion Mode";'
+              then:
+                - switch.toggle: motion_activated_lights   
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Activate Voice Assistant";'
+              then:
+                - voice_assistant.start:                      
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Lights and Screen";'
+              then:
+                - light.toggle: led_strip
+                - light.toggle: led
+                - switch.toggle: screen_enabled             
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Night Mode";'
+              then:
+                - switch.toggle: night_mode                       
+      - timing:
+          - ON for 50ms to 500ms
+          - OFF for 50ms to 300ms
+          - ON for 50ms to 500ms
+          - OFF for at least 200ms    # double press
+        then:
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle LED Strip";'
+              then:
+                - light.toggle: led_strip
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Onboard LED";'
+              then:
+                - light.toggle: led          
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Screen";'
+              then:
+                - switch.toggle: screen_enabled
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Next LED Strip Effect";'
+              then:
+                - light.effect.next: led_strip
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Motion Mode";'
+              then:
+                - switch.toggle: motion_activated_lights   
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Activate Voice Assistant";'
+              then:
+                - voice_assistant.start: 
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Lights and Screen";'
+              then:
+                - light.toggle: led_strip
+                - light.toggle: led
+                - switch.toggle: screen_enabled                      
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Night Mode";'
+              then:
+                - switch.toggle: night_mode                       
+      - timing:
+          - ON for 50ms to 500ms
+          - OFF for 50ms to 300ms
+          - ON for 50ms to 500ms
+          - OFF for 50ms to 300ms
+          - ON for 50ms to 500ms
+          - OFF for at least 200ms    # triple press       
+        then:
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Toggle LED Strip";'
+              then:
+                - light.toggle: led_strip
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Toggle Onboard LED";'
+              then:
+                - light.toggle: led          
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Toggle Screen";'
+              then:
+                - switch.toggle: screen_enabled
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Next LED Strip Effect";'
+              then:
+                - light.effect.next: led_strip
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Toggle Motion Mode";'
+              then:
+                - switch.toggle: motion_activated_lights   
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Activate Voice Assistant";'
+              then:
+                - voice_assistant.start: 
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Toggle Lights and Screen";'
+              then:
+                - light.toggle: led_strip
+                - light.toggle: led
+                - switch.toggle: screen_enabled  
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Toggle Night Mode";'
+              then:
+                - switch.toggle: night_mode                 
+      - timing:
+          - ON for at least 500ms
+          - OFF for at least 50ms
+        then:
+          - if:
+              condition:
+                switch.is_on: timer_ringing
+              then:
+                - switch.turn_off: timer_ringing
+              else:
+                - script.execute: start_wake_word
+      - timing:
+          - ON for at least 5s
+          - OFF for at least 50ms   # 5 second press - reboot
+        then:
+          - display.page.show: rebooting
+          - light.turn_on:
+              id: led_strip
+              effect: Fast Pulse
+              red: 100%
+              green: 50%
+              blue: 0%      
+          - delay: 4s
+          - button.press: reboot
+      - timing:
+          - ON for at least 10s
+          - OFF for at least 50ms     # 10 second press - factory reset
+        then:
+          - display.page.show: resetting            
+          - light.turn_on:
+              id: led_strip
+              effect: Fast Pulse
+              red: 100%
+              green: 0%
+              blue: 0%      
+          - delay: 5s  
+          - button.press: factory_reset_btn
+
+globals:
+  - id: time_synced
+    type: bool
+    restore_value: no
+    initial_value: "false"
+  - id: saved_on
+    type: bool
+    initial_value: 'false'
+  - id: saved_brightness
+    type: float
+    initial_value: '1.0'
+  - id: saved_red
+    type: float
+    initial_value: '1.0'
+  - id: saved_green
+    type: float
+    initial_value: '1.0'
+  - id: saved_blue
+    type: float
+    initial_value: '1.0'
+  - id: saved_effect
+    type: std::string
+    initial_value: '"None"'
+  - id: wifi_connected_once
+    type: bool
+    initial_value: "false"
+  - id: wifi_disconnected_after_connect
+    type: bool
+    initial_value: "false"
+  - id: wifi_reconnected
+    type: bool
+    initial_value: "false"  
+    
+light:
+  - platform: esp32_rmt_led_strip
+    id: led_strip
+    name: "LED Strip"
+    pin: GPIO21
+    icon: mdi:led-strip
+    num_leds: ${num_leds}  
+    chipset: ws2812
+    channel_colors: GRB
+    restore_mode: RESTORE_DEFAULT_ON
+    effects:
+      - pulse:
+          name: "Slow Pulse"
+          transition_length: 250ms
+          update_interval: 250ms
+          min_brightness: 20%
+          max_brightness: 60%
+      - pulse:
+          name: "Fast Pulse"
+          transition_length: 100ms
+          update_interval: 100ms
+          min_brightness: 20%
+          max_brightness: 60%
+      - addressable_rainbow:
+          name: "Rainbow"
+          speed: 10
+          width: 50
+
+      - addressable_scan:
+          name: "Scan"
+          move_interval: 800ms
+          scan_width: 1
+
+      - random:
+          name: "Random Colors"
+          update_interval: 5s
+          transition_length: 1s
+      - addressable_twinkle:
+          name: Twinkle
+          twinkle_probability: 15%
+          progress_interval: 4ms
+      - addressable_fireworks:
+          name: Fireworks
+          update_interval: 32ms
+          spark_probability: 15%
+          use_random_color: true
+
+      - addressable_lambda:
+          name: "Code Red"
+          update_interval: 50ms
+          lambda: |-
+            static uint32_t last_toggle = 0;
+            static bool on = true;
+    
+            if (millis() - last_toggle >= 1000) {
+              on = !on;
+              last_toggle = millis();
+            }
+    
+            it.all() = on ? Color(255, 0, 0) : Color(0, 0, 0);
+
+      - addressable_lambda:
+          name: "Sleigh Ride"
+          update_interval: 1s
+          lambda: |-
+            static int step = 0;
+    
+            if (initial_run) {
+              step = 0;
+            }
+    
+            if (step == 0) {
+              it.all() = Color(255, 0, 0);       // Red
+            } else if (step == 1) {
+              it.all() = Color(0, 255, 0);       // Green
+            } else {
+              it.all() = Color(255, 255, 255);   // White
+            }
+    
+            step = (step + 1) % 3;
+      - addressable_lambda:
+          name: "Candle Flicker"
+          update_interval: 50ms
+          lambda: |-
+            static uint32_t last_flicker = 0;
+    
+            if (millis() - last_flicker >= 500) {
+              for (int i = 0; i < it.size(); i++) {
+                uint8_t red   = 200 + (static_cast<uint32_t>(random()) % 56);  // 200–255
+                uint8_t green = 120 + (static_cast<uint32_t>(random()) % 61);  // 120–180
+                uint8_t blue  = static_cast<uint32_t>(random()) % 50;          // 0–49
+
+    
+                it[i] = Color(red, green, blue);
+              }
+              last_flicker = millis();
+            }
+
+      - lambda:
+          name: "Dreamy"
+          update_interval: 100ms
+          lambda: |-
+            static uint32_t s = 10;
+            static uint32_t due = 0;
+
+            if (initial_run) {
+              s ^= millis();
+              if (s == 0) s = 10;
+              due = 0;
+            }
+
+            if (static_cast<int32_t>(millis() - due) >= 0) {
+              auto rnd = [&]() -> uint32_t {
+                s ^= s << 13;
+                s ^= s >> 17;
+                s ^= s << 5;
+                return s;
+              };
+
+              const float red = 0.45f + (rnd() % 56) / 100.0f;
+              const float green = 0.35f + (rnd() % 56) / 100.0f;
+              const float blue = 0.50f + (rnd() % 51) / 100.0f;
+              const float brightness = 0.20f + (rnd() % 51) / 100.0f;
+              const uint32_t fade = 1800 + rnd() % 3201;
+
+              auto call = it.turn_on();
+              call.set_rgb(red, green, blue);
+              call.set_brightness(brightness);
+              call.set_transition_length(fade);
+              call.perform();
+
+              due = millis() + fade + 800 + rnd() % 2201;
+            }
+      - addressable_lambda:
+          name: "Police"
+          update_interval: 800ms
+          lambda: |-
+            static bool red = true;
+    
+            if (initial_run) {
+              red = true;
+            }
+    
+            it.all() = red ? Color(255, 0, 0) : Color(0, 0, 255);
+            red = !red;
+      - addressable_lambda:
+          name: "Dreamy Traveling"
+          update_interval: 50ms
+          lambda: |-
+            static uint32_t seed = 10;
+            static uint32_t cycle_start = 0;
+            static uint32_t fade_duration = 1;
+            static bool initialized = false;
+
+            static float from_r = 0.0f;
+            static float from_g = 0.0f;
+            static float from_b = 0.0f;
+            static float from_brightness = 0.0f;
+
+            static float to_r = 0.0f;
+            static float to_g = 0.0f;
+            static float to_b = 0.0f;
+            static float to_brightness = 0.0f;
+
+            auto rnd = [&]() -> uint32_t {
+              seed ^= seed << 13;
+              seed ^= seed >> 17;
+              seed ^= seed << 5;
+              return seed;
+            };
+
+            auto choose_next_color = [&]() {
+              to_r = 0.45f + (rnd() % 56) / 100.0f;
+              to_g = 0.35f + (rnd() % 56) / 100.0f;
+              to_b = 0.50f + (rnd() % 51) / 100.0f;
+              to_brightness = 0.20f + (rnd() % 51) / 100.0f;
+              fade_duration = 1800 + rnd() % 3201;
+              cycle_start = millis();
+            };
+
+            if (!initialized) {
+              seed ^= millis();
+              if (seed == 0) seed = 10;
+
+              // Start with a valid color, then fade to the first new one.
+              to_r = 0.45f + (rnd() % 56) / 100.0f;
+              to_g = 0.35f + (rnd() % 56) / 100.0f;
+              to_b = 0.50f + (rnd() % 51) / 100.0f;
+              to_brightness = 0.20f + (rnd() % 51) / 100.0f;
+
+              from_r = to_r;
+              from_g = to_g;
+              from_b = to_b;
+              from_brightness = to_brightness;
+
+              initialized = true;
+              choose_next_color();
+            }
+
+            const uint32_t now = millis();
+            const uint32_t pause_duration = 800 + (rnd() % 2201);
+            const uint32_t cycle_duration = fade_duration + pause_duration;
+
+            if (now - cycle_start >= cycle_duration) {
+              from_r = to_r;
+              from_g = to_g;
+              from_b = to_b;
+              from_brightness = to_brightness;
+              choose_next_color();
+            }
+
+            const uint32_t count = it.size();
+            for (int i = 0; i < it.size(); i++) {
+              // Same traveling phase-offset pattern as Traveling 60%.
+              const uint32_t offset = count > 1
+                  ? (static_cast<uint32_t>(i) * cycle_duration) / count
+                  : 0;
+
+              const uint32_t phase =
+                  (now - cycle_start + offset) % cycle_duration;
+
+              float t = 1.0f;
+              if (phase < fade_duration) {
+                t = phase / static_cast<float>(fade_duration);
+              }
+
+              const float red = from_r + (to_r - from_r) * t;
+              const float green = from_g + (to_g - from_g) * t;
+              const float blue = from_b + (to_b - from_b) * t;
+              const float brightness =
+                  from_brightness +
+                  (to_brightness - from_brightness) * t;
+
+              it[i] = Color(
+                  static_cast<uint8_t>(red * brightness * 255.0f),
+                  static_cast<uint8_t>(green * brightness * 255.0f),
+                  static_cast<uint8_t>(blue * brightness * 255.0f)
+              );
+            }
+
+  - platform: esp32_rmt_led_strip
+    id: led
+    name: Atom Echo LED
+    pin: GPIO27
+    default_transition_length: 0s
+    chipset: SK6812
+    num_leds: 1
+    channel_colors: grb
+    effects:
+      - pulse:
+          name: "Slow Pulse"
+          transition_length: 250ms
+          update_interval: 250ms
+          min_brightness: 50%
+          max_brightness: 100%
+      - pulse:
+          name: "Fast Pulse"
+          transition_length: 100ms
+          update_interval: 100ms
+          min_brightness: 50%
+          max_brightness: 100%
+      - addressable_rainbow:
+          name: "Rainbow Cycle"
+          speed: 15       # Time to complete one full color cycle
+          width: 1        # Set to 1 since there is only 1 LED    
+
+script:
+  - id: light_timeout
+    mode: restart
+    then:
+      - delay: !lambda "return (uint32_t)(id(light_timer).state * 60000);"
+      - script.execute: save_led_strip_state
+      - light.turn_off: led_strip
+      - light.turn_off: led  
+  - id: enter_night_mode
+    mode: restart
+    then:
+      - if:
+          condition:
+            - switch.is_on: night_mode
+          then:
+            - script.execute: save_led_strip_state
+            - light.turn_off: led_strip
+            - light.turn_off: led
+            - switch.turn_off: screen_enabled
+            - voice_assistant.stop:
+            - script.execute: stop_wake_word
+            - delay: !lambda return (uint32_t)(id(night_mode_duration).state * 3600000);
+            - script.execute: reset_led
+            - script.execute: restore_led_strip_state
+            - switch.turn_on: screen_enabled
+            - script.execute: start_wake_word
+          else:
+            - script.execute: reset_led
+            - script.execute: restore_led_strip_state
+            - switch.turn_on: screen_enabled
+            - script.execute: start_wake_word
+  - id: reset_led
+    then:
+      - light.turn_on:
+          id: led
+          red: 100%
+          green: 89%
+          blue: 71%
+          brightness: 80%
+          effect: none
+
+  - id: start_wake_word
+    then:
+      - if:
+          condition:
+            and:
+              - not:
+                  - voice_assistant.is_running:
+              - lambda: |-
+                  return id(wake_word_engine_location).current_option() == "On device";
+          then:
+            - lambda: id(va).set_use_wake_word(false);
+            - micro_wake_word.start:
+      - if:
+          condition:
+            and:
+              - not:
+                  - voice_assistant.is_running:
+              - lambda: |-
+                  return id(wake_word_engine_location).current_option() == "In Home Assistant";
+          then:
+            - lambda: id(va).set_use_wake_word(true);
+            - voice_assistant.start_continuous:
+  - id: stop_wake_word
+    then:
+      - if:
+          condition:
+            lambda: |-
+                  return id(wake_word_engine_location).current_option() == "In Home Assistant";
+          then:
+            - lambda: id(va).set_use_wake_word(false);
+            - voice_assistant.stop:
+      - if:
+          condition:
+            lambda: |-
+              return id(wake_word_engine_location).current_option() == "On device";
+          then:
+            - micro_wake_word.stop:
+
+  - id: save_led_strip_state          # Save the LED strip's current state when changing the color/effects for an event so that it can return to the prior state when event ends
+    then:
+      - lambda: |-
+          id(saved_on) = id(led_strip).current_values.is_on();
+          id(saved_brightness) = id(led_strip).current_values.get_brightness();
+          id(saved_red) = id(led_strip).current_values.get_red();
+          id(saved_green) = id(led_strip).current_values.get_green();
+          id(saved_blue) = id(led_strip).current_values.get_blue();
+          id(saved_effect) = id(led_strip).get_effect_name().c_str();
+
+  - id: restore_led_strip_state       # Restore LED strip state after event
+    then:
+      - if:
+          condition:
+            lambda: 'return id(saved_on);'
+          then:
+            - light.turn_on:
+                id: led_strip
+                brightness: !lambda 'return id(saved_brightness);'
+                red: !lambda 'return id(saved_red);'
+                green: !lambda 'return id(saved_green);'
+                blue: !lambda 'return id(saved_blue);'
+                effect: !lambda 'return id(saved_effect);'
+  - id: motion_detected
+    then:
+      - if:
+          condition:
+            - binary_sensor.is_on: motion
+            - switch.is_on: motion_activated_lights
+            - switch.is_off: night_mode  
+          then:
+            - if:
+                condition:
+                  switch.is_off: screen_enabled
+                then:
+                  - switch.turn_on: screen_enabled             
+            - if:
+                condition:
+                  light.is_off: led
+                then:
+                  - script.execute: reset_led                                   
+            - if:
+                condition:
+                  light.is_off: led_strip
+                then:
+                  - script.execute: restore_led_strip_state
+            - wait_until:
+                      binary_sensor.is_off: motion
+            - switch.turn_off: screen_enabled       
+            - light.turn_off: led_strip 
+            - light.turn_off: led    
+  - id: confirm_button_action_change
+    then:
+      - if:
+          condition:
+            light.is_off: led
+          then:
+            - light.turn_on: 
+                id: led
+                blue: 100%
+                red: 100%
+                green: 100%
+                effect: Fast Pulse
+            - delay: 1.5s
+            - light.turn_off: led  
+          else:
+            - light.control:
+                id: led
+                blue: 100%
+                red: 100%
+                green: 100%
+                effect: Fast Pulse
+            - delay: 1.5s
+            - script.execute: reset_led
+
+switch:
+  - platform: template
+    name: "Lights Off Timer"
+    id: lights_timer_enabled
+    optimistic: true
+    icon: mdi:timer-cog
+    restore_mode: RESTORE_DEFAULT_OFF
+    turn_on_action:
+      - script.execute: light_timeout
+    turn_off_action: 
+      - script.stop: light_timeout
+  - platform: template
+    name: "Motion Activated Mode"   # turns on lights and screen if off when motion is detected; disabled in night mode
+    id: motion_activated_lights
+    optimistic: true
+    icon: mdi:lightbulb-auto-outline
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_off:
+      then:
+        - script.stop: motion_detected
+  - platform: template
+    name: "Activate Night Mode Now"
+    id: night_mode
+    optimistic: true
+    icon: mdi:sleep
+    restore_mode: ALWAYS_OFF   
+    on_state:
+      then:
+        - script.execute: enter_night_mode
+  - platform: template
+    name: "Activate Night Mode at Scheduled Time"
+    id: schedule_night_mode
+    optimistic: true 
+    icon: mdi:wrench-clock
+    restore_mode: RESTORE_DEFAULT_OFF          
+  - platform: template
+    name: "OLED Screen"
+    id: screen_enabled
+    optimistic: true 
+    restore_mode: ALWAYS_ON
+  - platform: template
+    id: timer_ringing
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    on_turn_off:
+      # Turn off the repeat mode and disable the pause between playlist items
+      - lambda: |-
+              id(echo_media_player)
+                ->make_call()
+                .set_command(media_player::MediaPlayerCommand::MEDIA_PLAYER_COMMAND_REPEAT_OFF)
+                .set_announcement(true)
+                .perform();
+              id(echo_media_player)->set_playlist_delay_ms(speaker::AudioPipelineType::ANNOUNCEMENT, 0);
+      # Stop playing the alarm
+      - media_player.stop:
+          announcement: true
+    on_turn_on:
+      # Turn on the repeat mode and pause for 1000 ms between playlist items/repeats
+      - lambda: |-
+            id(echo_media_player)
+              ->make_call()
+              .set_command(media_player::MediaPlayerCommand::MEDIA_PLAYER_COMMAND_REPEAT_ONE)
+              .set_announcement(true)
+              .perform();
+            id(echo_media_player)->set_playlist_delay_ms(speaker::AudioPipelineType::ANNOUNCEMENT, 1000);
+      - media_player.speaker.play_on_device_media_file:
+          media_file: timer_finished_wave_file
+          announcement: true
+      - delay: 15min
+      - switch.turn_off: timer_ringing
+
+select:
+  - platform: template
+    entity_category: config
+    name: Clock Format
+    id: clock_format
+    icon: mdi:web-clock
+    optimistic: true
+    restore_value: true
+    options:
+      - "24 Hour"         
+      - "AM/PM"
+    initial_option: "24 Hour"     
+  - platform: template
+    entity_category: config
+    name: Wake word engine location
+    id: wake_word_engine_location
+    optimistic: true
+    restore_value: true
+    options:
+      - "In Home Assistant"
+      - "On device"
+    initial_option: "On device"
+    on_value:
+      - if:
+          condition:
+            lambda: return x == "In Home Assistant";
+          then:
+            - micro_wake_word.stop:
+            - delay: 500ms
+            - lambda: id(va).set_use_wake_word(true);
+            - voice_assistant.start_continuous:
+      - if:
+          condition:
+            lambda: return x == "On device";
+          then:
+            - lambda: id(va).set_use_wake_word(false);
+            - voice_assistant.stop:
+            - delay: 500ms
+            - micro_wake_word.start:
+  - platform: template
+    id: single_press_action
+    entity_category: config    
+    name: "Button 1 Press Action"
+    optimistic: true
+    restore_value: true
+    icon: mdi:gesture-tap-button
+    initial_option: "Activate Voice Assistant"
+    options:
+      - "Toggle LED Strip"
+      - "Toggle Onboard LED"
+      - "Toggle Screen"
+      - "Toggle Lights and Screen"     
+      - "Next LED Strip Effect"
+      - "Toggle Motion Mode"
+      - "Activate Voice Assistant"
+      - "Toggle Night Mode"  
+    on_value:
+      then:
+       - if:
+          condition:
+            lambda: return !id(wifi_connected_once);
+          then:
+          else:
+            - script.execute: confirm_button_action_change        
+  - platform: template
+    entity_category: config
+    id: double_press_action
+    name: "Button 2 Presses Action"
+    optimistic: true
+    restore_value: true    
+    icon: mdi:gesture-tap-button
+    initial_option: "Toggle Lights and Screen"
+    options:
+      - "Toggle LED Strip"
+      - "Toggle Onboard LED"
+      - "Toggle Screen"
+      - "Toggle Lights and Screen"     
+      - "Next LED Strip Effect"
+      - "Toggle Motion Mode"
+      - "Activate Voice Assistant"     
+      - "Toggle Night Mode"     
+    on_value:
+      then:
+       - if:
+          condition:
+            lambda: return !id(wifi_connected_once);
+          then:
+          else:
+            - script.execute: confirm_button_action_change   
+  - platform: template
+    id: triple_press_action
+    entity_category: config    
+    name: "Button 3 Presses Action"
+    optimistic: true
+    restore_value: true    
+    icon: mdi:gesture-tap-button
+    initial_option: "Next LED Strip Effect"
+    options:
+      - "Toggle LED Strip"
+      - "Toggle Onboard LED"
+      - "Toggle Screen"
+      - "Toggle Lights and Screen"     
+      - "Next LED Strip Effect"
+      - "Toggle Motion Mode"
+      - "Activate Voice Assistant"  
+      - "Toggle Night Mode"    
+    on_value:
+      then:
+       - if:
+          condition:
+            lambda: return !id(wifi_connected_once);
+          then:
+          else:
+            - script.execute: confirm_button_action_change    
+             

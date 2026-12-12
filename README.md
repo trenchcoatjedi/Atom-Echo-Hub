@@ -37,7 +37,7 @@ Optional:
 | Display power | 5V from GROVE / HY2.0-4P connector  | SSD1306 `VCC` Pin | |
 | Display ground | GND from GROVE / HY2.0-4P connector | SSD1306 `GND` Pin | |
 | 5V Power | USB-C 5V power wire | Atom Echo `5V` pin, HC-SR501 `VCC` Pin and WS2812 `+5V` Pin | |
-| Ground | USB-C Ground wire | Atom Echo `GND` pin, HC-SR501 `GND` Pin and WS2812 `GNC` Pin | |
+| Ground | USB-C Ground wire | Atom Echo `GND` pin, HC-SR501 `GND` Pin and WS2812 `GND` Pin | |
 
 ## Substitutions
 

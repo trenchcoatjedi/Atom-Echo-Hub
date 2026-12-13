@@ -661,7 +661,6 @@ media_player:
             - microphone.is_capturing:
           then:
             - script.execute: stop_wake_word
-      - script.execute: save_led_strip_state
       - light.turn_on:
           id: led
           brightness: 100%
@@ -1572,7 +1571,7 @@ switch:
       then:
         - script.stop: motion_detected
   - platform: template
-    name: "Activate Night Mode Now"
+    name: "Night Mode"
     id: night_mode
     optimistic: true
     icon: mdi:sleep

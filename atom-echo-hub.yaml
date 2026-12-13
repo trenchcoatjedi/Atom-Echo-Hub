@@ -1501,11 +1501,17 @@ script:
                   light.is_off: led_strip
                 then:
                   - script.execute: restore_led_strip_state
-            - wait_until:
+            - if: 
+                condition:
+                  switch.is_on: lights_timer_enabled
+                then:
+                  - script.execute: light_timeout
+                else:    
+                  - wait_until:
                       binary_sensor.is_off: motion
-            - switch.turn_off: screen_enabled       
-            - light.turn_off: led_strip 
-            - light.turn_off: led    
+                  - switch.turn_off: screen_enabled       
+                  - light.turn_off: led_strip 
+                  - light.turn_off: led    
   - id: confirm_button_action_change
     then:
       - if:

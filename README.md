@@ -76,8 +76,8 @@ There are user exposed switches with functions that effect the device behavior c
 
 | Switch | Default state | Function |
 |---|---|---|
-| Lights Off Timer | Off | Enables or disables the lights off countdown. When enabled, the timer turns off the lights after the configured **Light Timer Delay**. |
-| Motion Activated Mode | On | Allows motion to turn on the screen and lights when night mode is off. |
+| Lights Off Timer | Off | Enables or disables the lights off countdown. When enabled, the timer turns off the lights and screen after the configured **Light Timer Delay**. |
+| Motion Activated Mode | On | Allows motion to turn on the screen and lights when night mode is off. If Lights Off Timer is enabled, lights and screen will turn off after the configured **Light Timer Delay** instead of when motion keep time expires. |
 | Activate Night Mode Now | Off | Starts night mode immediately. Night mode turns off the lights and screen, stops wake-word listening, and ends after the configured duration. |
 | Activate Night Mode at Scheduled Time | Off | Enables or disables automatic night-mode activation at the configured **Scheduled Start Time**. |
 | OLED Screen | On | Enables or disables the OLED display. |

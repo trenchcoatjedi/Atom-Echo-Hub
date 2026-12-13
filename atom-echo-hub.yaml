@@ -1120,6 +1120,14 @@ light:
     chipset: ws2812
     channel_colors: GRB
     restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+       then:
+        - if:
+            condition:
+              lambda: 'return id(saved_on);'
+            then:
+              - script.execute: restore_led_strip_state
+            else:    
     effects:
       - pulse:
           name: "Slow Pulse"
@@ -1399,6 +1407,7 @@ script:
             - voice_assistant.stop:
             - script.execute: stop_wake_word
             - delay: !lambda return (uint32_t)(id(night_mode_duration).state * 3600000);
+            - switch.turn_off: night_mode
             - script.execute: reset_led
             - script.execute: restore_led_strip_state
             - switch.turn_on: screen_enabled
@@ -1479,6 +1488,8 @@ script:
                 green: !lambda 'return id(saved_green);'
                 blue: !lambda 'return id(saved_blue);'
                 effect: !lambda 'return id(saved_effect);'
+          else:       
+            - light.turn_on: led_strip
   - id: motion_detected
     then:
       - if:

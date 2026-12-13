@@ -1505,10 +1505,12 @@ script:
                 condition:
                   switch.is_on: lights_timer_enabled
                 then:
+                  - script.execute: save_led_strip_state
                   - script.execute: light_timeout
                 else:    
                   - wait_until:
                       binary_sensor.is_off: motion
+                  - script.execute: save_led_strip_state    
                   - switch.turn_off: screen_enabled       
                   - light.turn_off: led_strip 
                   - light.turn_off: led    

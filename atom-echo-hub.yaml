@@ -1119,6 +1119,7 @@ light:
     num_leds: ${num_leds}  
     chipset: ws2812
     channel_colors: GRB
+    default_transition_length: 0s
     restore_mode: RESTORE_DEFAULT_ON
     on_turn_on:
        then:

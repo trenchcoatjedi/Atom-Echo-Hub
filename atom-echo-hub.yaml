@@ -1384,6 +1384,7 @@ script:
       - script.execute: save_led_strip_state
       - light.turn_off: led_strip
       - light.turn_off: led  
+      - switch.turn_off: screen_enabled  
   - id: enter_night_mode
     mode: restart
     then:

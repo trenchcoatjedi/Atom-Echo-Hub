@@ -89,7 +89,7 @@ Single-, double-, and triple-presses of the M5Stack Atom Echo button have config
 | Configurable action | Toggle LED Strip; Toggle Onboard LED; Toggle Screen; Toggle Lights and Screen; Next LED Strip Effect; Toggle Motion Mode; Activate Voice Assistant; Toggle Night Mode, Toggle Entity 1, Toggle Entity 2, Toggle Entity 3, Disabled |
 |---|---|
 
-**Home Assistant action permission must be enabled for Toggle Entity actions to work. To enable, go to Home Assistant Settings->Integrations->ESPHome then click the gear next to the device and tick the "Allow the device to performe Home Assistant Actions box (see image).**<br>
+**Home Assistant action permission must be enabled for Toggle Entity actions to work.** To enable, go to Home Assistant Settings->Integrations->ESPHome then click the gear next to the device and tick the "Allow the device to performe Home Assistant Actions box (see image).<br>
 <p align="center">
     <img src="enable_actions.png" width="400">
 </p><br>

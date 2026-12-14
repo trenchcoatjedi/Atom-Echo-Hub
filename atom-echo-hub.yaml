@@ -1,11 +1,11 @@
 substitutions:
   name: atom-echo-hub
   friendly_name: Atom Echo Hub
-  num_leds: 10                 # Change to the number of LEDs in the strip
-  ha_temp: sensor.temperature  # Change to an actual Home Assistant Temperature entity
-  ha_cond: sensor.condition    # Change to an actual Home Assistant Weather Condition entity
-  effect: Dreamy               # Initial LED strip effect. Options are: None, Slow Pulse, Fast Pulse, Rainbow, Scan, Random Colors, Twinkle, Fireworks, Code Red, Sleigh Ride, Candle Flicker, Dreamy, Police, Dreamy Traveling
-
+  num_leds: 10                  # Change to the number of LEDs in the strip
+  ha_temp: sensor.temperature   # Change to an actual Home Assistant Temperature entity
+  ha_cond: sensor.condition     # Change to an actual Home Assistant Weather Condition entity
+  effect: Dreamy                # Initial LED strip effect. Options are: None, Slow Pulse, Fast Pulse, Rainbow, Scan, Random Colors, Twinkle, Fireworks, Code Red, Sleigh Ride, Candle Flicker, Dreamy, Police, Dreamy Traveling
+  
 esp32:
   board: m5stack-atom
   cpu_frequency: 240MHz
@@ -14,7 +14,7 @@ esp32:
     advanced:
       sram1_as_iram: true
       flash_chip: gd
-      
+     
 api:
   encryption:
     key: super_secret_encryption_key  # Generate real encryption key or use secrets.yaml
@@ -828,6 +828,14 @@ number:
     restore_value: true
     icon: mdi:counter
     initial_value: 30 
+    on_value:
+      then:
+        - if:
+            condition:
+              binary_sensor.is_on: motion
+            then:
+              - lambda: |-
+                  id(motion).publish_state(false); 
   - platform: template
     name: "Light Timer Delay"
     id: light_timer
@@ -841,6 +849,13 @@ number:
     max_value: 1440
     step: 1
     mode: box      
+    on_value:
+      then:
+        - if:
+            condition:
+              script.is_running: light_timeout
+            then:
+              - script.execute: light_timeout              
   - platform: template
     name: "Night Mode Duration"
     id: night_mode_duration
@@ -976,7 +991,7 @@ binary_sensor:
           - OFF for 50ms to 300ms
           - ON for 50ms to 500ms
           - OFF for at least 200ms    # double press
-        then:         
+        then:        
           - if:
               condition:
                 lambda: 'return id(double_press_action).current_option() == "Toggle LED Strip";'
@@ -1055,7 +1070,7 @@ binary_sensor:
       - timing:
           - ON for 50ms to 500ms
           - OFF for at least 400ms   # single press
-        then:        
+        then:
           - if:
               condition:
                 lambda: 'return id(single_press_action).current_option() == "Toggle LED Strip";'
@@ -1865,21 +1880,21 @@ select:
              
 text:
   - platform: template
-    name: "Home Assistant Action 1"
+    name: "Home Assistant Action Entity 1"
     id: entity_1
     mode: TEXT
     optimistic: true
     entity_category: config
     restore_value: true
   - platform: template
-    name: "Home Assistant Action 2"
+    name: "Home Assistant Action Entity 2"
     id: entity_2
     mode: TEXT
     optimistic: true
     entity_category: config   
     restore_value: true
   - platform: template
-    name: "Home Assistant Action 3"
+    name: "Home Assistant Action Entity 3"
     id: entity_3
     mode: TEXT
     optimistic: true

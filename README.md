@@ -138,7 +138,7 @@ Several timings are configurable in Home Assistant through input numbers.
 | Trigger | Behavior |
 |---|---|
 | Motion detected | If **Motion Activated Mode** is on and night mode is off, the device turns on the lights and screen. If Light Off Timer is turned on, lights and screen will turn off after the specified time period |
-| Motion clears | The sensor’s delayed-off interval is configurable through the **Motion Keep Time** input number (default 30 seconds). If Light Off Timer is turned on, the motion handling sequence then turns off the screen and lights. |
+| Motion clears | The sensor’s delayed-off interval is configurable through the **Motion Keep Time** input number (default 30 seconds). If Light Off Timer is turned off, the motion handling sequence then turns off the screen and lights. |
 | Scheduled night-mode time | Enters night mode if **Activate Night Mode at Scheduled Time** is enabled and the configured start time matches. |
 | Wi-Fi, API, or voice-assistant activity | The OLED and lights show status indications; the previous LED strip state is restored after event ends. |
 

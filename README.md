@@ -62,12 +62,12 @@ The Hub uses the LED strip and the integrated Atom Echo LED for some connection 
 | Booting/Searching for Wi-Fi Connection | `Scan`, white color | `Slow Pulse`, white color | OLED shows "BOOTING" with progress bar |
 | Wi-Fi connects for the first time | Uses the configured initial effect (`Dreamy` by default); the configuration saves the strip state. | No effect assigned. | OLED briefly shows Wi-Fi connected page, then returns to the time page. |
 | Wi-Fi disconnects after a successful connection | `Slow Pulse`, orange/amber color. | No effect assigned. | OLED shows the Wi-Fi disconnected page until reconnected. |
-| API client connects | Restores the last LED strip state; no new strip color/effect is specified for this event. | Sets the idle LED state (white). | OLED shows API connected, then returns to the time page. |
+| API client connects | Restores the last LED strip state; no new strip color/effect is specified for this event. | Sets the idle LED state (soft white). | OLED shows API connected, then returns to the time page. |
 | API client disconnects while Wi-Fi is connected | `Slow Pulse`, yellow color. | `Slow Pulse`, yellow color. | OLED shows “NO API”; wake-word handling is stopped until reconnected. |
 | Voice assistant listening | `Slow Pulse`, blue color. | `Slow Pulse`, blue color. | OLED shows the listening animation. |
 | Speech detection ends / processing begins | `Fast Pulse`, blue color. | `Fast Pulse`, blue color | OLED shows the thinking animation. |
 | Announcement audio is playing | `Rainbow` | `Rainbow Cycle` | OLED shows the responding animation. |
-| Voice assistant activity ends | Restores the last LED strip state. | Reset to the idle LED state (white) | OLED returns to the time page. |
+| Voice assistant activity ends | Restores the last LED strip state. | Reset to the idle LED state (soft white) | OLED returns to the time page. |
 | Voice assistant error | `Code Red` effect | Solid red color | OLED shows error animation. |
 | Configurable Button Action Changed | No effect assigned. | `Fast Pulse`, white for 1.5 seconds | No change to display. |
 
@@ -88,9 +88,12 @@ Single-, double-, and triple-presses of the M5Stack Atom Echo button have config
 
 | Input | Default action | Configurable actions |
 |---|---|---|
-| Single press | Activate Voice Assistant | Toggle LED Strip; Toggle Onboard LED; Toggle Screen; Toggle Lights and Screen; Next LED Strip Effect; Toggle Motion Mode; Activate Voice Assistant; Toggle Night Mode |
+| Single press | Activate Voice Assistant | Toggle LED Strip; Toggle Onboard LED; Toggle Screen; Toggle Lights and Screen; Next LED Strip Effect; Toggle Motion Mode; Activate Voice Assistant; Toggle Night Mode, Toggle Entity 1, Toggle Entity 2, Toggle Entity 3 |
 | Double press | Toggle Lights and Screen | Same choices as single press |
 | Triple press | Next LED Strip Effect | Same choices as single press |
+
+
+**Home Assistant action permission must be enabled for Toggle Entity actions to work. To enable, go to Home Assistant Settings->Integrations->ESPHome then click the gear next to the device and tick the "Allow the device to performe Home Assistant Actions box (see image).**
 
 There are three fixed actions that apply when the button is held down for specified times.
 | Input | Function | Action |
@@ -100,6 +103,10 @@ There are three fixed actions that apply when the button is held down for specif
 | Hold for at least 10 seconds | Factory Reset | OLED will display "RESET" and LED Strip will show `Fast Pulse` effect with red color. | 
 
 The press-count actions use click timing, while the long holds are separate handlers. A factory reset resets the device including Wi-Fi credentials, so use it only when intended.
+
+## Configurable Entities
+
+If one or more Atom Echo button action selects are set to one of the "Toggle Entity" option, the entities must be specified in the input text fields in Home Assistant domian.entity format. Up to three entities can be set. Valid target entities are `light`, `switch`, `fan`, `humidifier`, `media_player`, `vacuum`, `valve`, `water_heater`, `remote`, `camera`, `siren`, `schedule`, `input_boolean`, `climate` (integration and device dependent; may not work with all climate entities), `script` (start or stop a running script), `automation` (toggle on or off but **will not trigger** the automation), `scene` (activate only), `button` (press only), `cover` (uses cover_open and cover_close but will sometimes be integration dependent). 
 
 ## Configurable Timings
 

@@ -61,7 +61,7 @@ The Hub uses the LED strip and the integrated Atom Echo LED for some connection 
 |---|---|---|---|
 | Booting/Searching for Wi-Fi Connection | `Scan`, white color | `Slow Pulse`, white color | OLED shows "BOOTING" with progress bar |
 | Wi-Fi connects for the first time | Uses the configured initial effect (`Dreamy` by default); the configuration saves the strip state. | No effect assigned. | OLED briefly shows Wi-Fi connected page, then returns to the time page. |
-| Wi-Fi disconnects after a successful connection | `Slow Pulse`, orange/amber color. | No effect assigned. | OLED shows the Wi-Fi disconnected page until reconnected. |
+| Wi-Fi disconnects after a successful connection | `Slow Pulse`, orange/amber color. | `Slow Pulse`, orange/amber color. | OLED shows the Wi-Fi disconnected page until reconnected. |
 | API client connects | Restores the last LED strip state; no new strip color/effect is specified for this event. | Sets the idle LED state (soft white). | OLED shows API connected, then returns to the time page. |
 | API client disconnects while Wi-Fi is connected | `Slow Pulse`, yellow color. | `Slow Pulse`, yellow color. | OLED shows “NO API”; wake-word handling is stopped until reconnected. |
 | Voice assistant listening | `Slow Pulse`, blue color. | `Slow Pulse`, blue color. | OLED shows the listening animation. |
@@ -93,20 +93,34 @@ Single-, double-, and triple-presses of the M5Stack Atom Echo button have config
 | Triple press | Next LED Strip Effect | Same choices as single press |
 
 
-**Home Assistant action permission must be enabled for Toggle Entity actions to work. To enable, go to Home Assistant Settings->Integrations->ESPHome then click the gear next to the device and tick the "Allow the device to performe Home Assistant Actions box (see image).**
+**Home Assistant action permission must be enabled for Toggle Entity actions to work. To enable, go to Home Assistant Settings->Integrations->ESPHome then click the gear next to the device and tick the "Allow the device to performe Home Assistant Actions box (see image).**<br>
+<p align="center">
+    <img src="enable_actions.png" width="400">
+</p><br>
 
 There are three fixed actions that apply when the button is held down for specified times.
 | Input | Function | Action |
 |---|---|---|
 | Hold for at least 500 ms | Stop Timer | Stop the ringing timer if active; otherwise start wake-word listening | 
-| Hold for at least 5 seconds | Reboot | OLED will display "REBOOT" and LED Strip will show `Fast Pulse` effect with dark orange color. |
-| Hold for at least 10 seconds | Factory Reset | OLED will display "RESET" and LED Strip will show `Fast Pulse` effect with red color. | 
+| Hold for at least 5 seconds | Reboot | OLED will display "REBOOT" and LED Strip and Atom Echo LED will show `Fast Pulse` effect with dark orange color. |
+| Hold for at least 10 seconds | Factory Reset | OLED will display "RESET" and LED Strip and Atom Echo LED will show `Fast Pulse` effect with red color. | 
 
-The press-count actions use click timing, while the long holds are separate handlers. A factory reset resets the device including Wi-Fi credentials, so use it only when intended.
+The press-count actions use click timing, while the long holds are separate handlers. A factory reset wipes the device including Wi-Fi credentials to defaults, so use it only when intended.
 
 ## Configurable Entities
 
-If one or more Atom Echo button action selects are set to one of the "Toggle Entity" option, the entities must be specified in the input text fields in Home Assistant domian.entity format. Up to three entities can be set. Valid target entities are `light`, `switch`, `fan`, `humidifier`, `media_player`, `vacuum`, `valve`, `water_heater`, `remote`, `camera`, `siren`, `schedule`, `input_boolean`, `climate` (integration and device dependent; may not work with all climate entities), `script` (start or stop a running script), `automation` (toggle on or off but **will not trigger** the automation), `scene` (activate only), `button` (press only), `cover` (uses cover_open and cover_close but will sometimes be integration dependent). 
+If one or more Atom Echo button action selects are set to one of the "Toggle Entity" option, the entities must be specified in the input text fields in Home Assistant domian.entity format (such as light.kitchen). The domain.entity entered in the text box must correspond to an actual Home Assistant entity otherwise nothing will happen when the button action is triggered. Up to three entities can be set. The table below outlines the entities that can be targeted and possible caveats.
+
+| Entity Type | Caveats |
+|---|---|
+| `light`, `switch`, `fan`, `humidifier`, `media_player`, `vacuum`, `valve`, `water_heater`, `remote`, `camera`, `siren`, `schedule` and `input_boolean` | will toggle on or off depending on current state |
+| `climate` | integration and device dependent; may not work with all climate entities | 
+| `script` | starts or stops a running script | 
+| `automation` | enable or disable automation but **will not trigger** the automation |
+| `scene` | activate scene only | 
+| `button` | press action only since buttons are stateless | 
+| `cover` | uses cover_open and cover_close but will sometimes be integration dependent |
+| `group` | can enable or disable certain groups |
 
 ## Configurable Timings
 

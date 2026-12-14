@@ -84,14 +84,10 @@ There are user exposed switches with functions that effect the device behavior c
 
 ## Button Actions
 
-Single-, double-, and triple-presses of the M5Stack Atom Echo button have configurable actions that are set in Home Assistant using **Button 1 Press Action**, **Button 2 Presses Action**, and **Button 3 Presses Action** selects. The available choices are the same for each press count. 
+Single-, double-, and triple-presses of the M5Stack Atom Echo button have configurable actions that are set in Home Assistant using **Button 1 Press Action**, **Button 2 Presses Action**, and **Button 3 Presses Action** selects. The available choices are the same for each press count. If the timer is ringing, a single press will silence the timer. If an action set to Disabled, button press(es) will do nothing.
 
-| Input | Default action | Configurable actions |
-|---|---|---|
-| Single press | Activate Voice Assistant | Toggle LED Strip; Toggle Onboard LED; Toggle Screen; Toggle Lights and Screen; Next LED Strip Effect; Toggle Motion Mode; Activate Voice Assistant; Toggle Night Mode, Toggle Entity 1, Toggle Entity 2, Toggle Entity 3 |
-| Double press | Toggle Lights and Screen | Same choices as single press |
-| Triple press | Next LED Strip Effect | Same choices as single press |
-
+| Configurable action | Toggle LED Strip; Toggle Onboard LED; Toggle Screen; Toggle Lights and Screen; Next LED Strip Effect; Toggle Motion Mode; Activate Voice Assistant; Toggle Night Mode, Toggle Entity 1, Toggle Entity 2, Toggle Entity 3, Disabled |
+|---|---|
 
 **Home Assistant action permission must be enabled for Toggle Entity actions to work. To enable, go to Home Assistant Settings->Integrations->ESPHome then click the gear next to the device and tick the "Allow the device to performe Home Assistant Actions box (see image).**<br>
 <p align="center">

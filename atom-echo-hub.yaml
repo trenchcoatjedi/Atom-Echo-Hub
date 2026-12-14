@@ -91,7 +91,12 @@ wifi:
             red: 100%
             green: 50%
             blue: 0%           
-
+      - light.turn_on:
+            id: led
+            effect: Slow Pulse
+            red: 100%
+            green: 50%
+            blue: 0%    
 captive_portal:
   
 esphome:
@@ -113,7 +118,7 @@ esphome:
             red: 100%
             green: 100%
             blue: 100%
-         
+      
 ota:
   - platform: esphome
     id: ota_esphome
@@ -213,11 +218,13 @@ display:
             hour = 12;
           }
         }
-        float temp_value = atof(id(temp).state.c_str());
+        auto temp_value = parse_number<float>(id(temp).state);
+        if (temp_value.has_value()) {
         it.printf(3, 16, id(sans_16), TextAlign::CENTER_LEFT,
-          "%.0f°", temp_value);
+        "%.0f°", temp_value.value());
+        }
         it.printf(60, 15, id(clock_font), TextAlign::CENTER_RIGHT, "%d", hour);
-      
+        
         if ((millis() / 500) % 2 == 0) {
           it.printf(64, 15, id(clock_font), TextAlign::CENTER, ":");
         }
@@ -257,7 +264,7 @@ display:
         } else if (condition == "exceptional") {
         it.printf(126, 16, id(mdi), TextAlign::CENTER_RIGHT, "\U000F0026");
         } else {
-        it.printf(125, 16, id(clock_font), TextAlign::CENTER_RIGHT, "?");
+        it.printf(125, 16, id(clock_font), TextAlign::CENTER_RIGHT, " ");
         }
            
      - id: boot
@@ -280,76 +287,65 @@ display:
         
      - id: wifi_disconnected
        lambda: |-
-          if (!id(screen_enabled).state) {
-          return;
-          }
-                auto draw_wifi = [&](int x) {
-                // Outer signal arc
-                it.line(x + 4, 11, x + 8, 7);
-                it.line(x + 8, 7, x + 16, 4);
-                it.line(x + 16, 4, x + 24, 7);
-                it.line(x + 24, 7, x + 28, 11);
-        
-                // Middle signal arc
-                it.line(x + 9, 16, x + 12, 13);
-                it.line(x + 12, 13, x + 16, 11);
-                it.line(x + 16, 11, x + 20, 13);
-                it.line(x + 20, 13, x + 23, 16);
-        
-                // Inner signal arc
-                it.line(x + 13, 21, x + 16, 18);
-                it.line(x + 16, 18, x + 19, 21);
-        
-                // Signal dot
-                it.filled_circle(x + 16, 27, 2);
-              };
-        
-              draw_wifi(0);
-              draw_wifi(96);
-              it.printf(64, 12, id(sans_12), TextAlign::TOP_CENTER, "DISCONNECTED");
+          auto draw_wifi = [&](int x) {
+          // Outer signal arc
+          it.line(x + 4, 11, x + 8, 7);
+          it.line(x + 8, 7, x + 16, 4);
+          it.line(x + 16, 4, x + 24, 7);
+          it.line(x + 24, 7, x + 28, 11);
+  
+          // Middle signal arc
+          it.line(x + 9, 16, x + 12, 13);
+          it.line(x + 12, 13, x + 16, 11);
+          it.line(x + 16, 11, x + 20, 13);
+          it.line(x + 20, 13, x + 23, 16);
+  
+          // Inner signal arc
+          it.line(x + 13, 21, x + 16, 18);
+          it.line(x + 16, 18, x + 19, 21);
+  
+          // Signal dot
+          it.filled_circle(x + 16, 27, 2);
+          };
+  
+          draw_wifi(0);
+          draw_wifi(96);
+          it.printf(64, 12, id(sans_12), TextAlign::TOP_CENTER, "DISCONNECTED");
+                
      - id: wifi_connected
        lambda: |-
-          if (!id(screen_enabled).state) {
-          return;
-          }
-              auto draw_wifi = [&](int x) {
-                // Outer signal arc
-                it.line(x + 4, 11, x + 8, 7);
-                it.line(x + 8, 7, x + 16, 4);
-                it.line(x + 16, 4, x + 24, 7);
-                it.line(x + 24, 7, x + 28, 11);
-        
-                // Middle signal arc
-                it.line(x + 9, 16, x + 12, 13);
-                it.line(x + 12, 13, x + 16, 11);
-                it.line(x + 16, 11, x + 20, 13);
-                it.line(x + 20, 13, x + 23, 16);
-        
-                // Inner signal arc
-                it.line(x + 13, 21, x + 16, 18);
-                it.line(x + 16, 18, x + 19, 21);
-        
-                // Signal dot
-                it.filled_circle(x + 16, 27, 2);
-              };
-        
-              draw_wifi(0);
-              draw_wifi(96);
-              it.printf(64, 12, id(sans_12), TextAlign::TOP_CENTER, "CONNECTED");
+        auto draw_wifi = [&](int x) {
+          // Outer signal arc
+          it.line(x + 4, 11, x + 8, 7);
+          it.line(x + 8, 7, x + 16, 4);
+          it.line(x + 16, 4, x + 24, 7);
+          it.line(x + 24, 7, x + 28, 11);
+  
+          // Middle signal arc
+          it.line(x + 9, 16, x + 12, 13);
+          it.line(x + 12, 13, x + 16, 11);
+          it.line(x + 16, 11, x + 20, 13);
+          it.line(x + 20, 13, x + 23, 16);
+  
+          // Inner signal arc
+          it.line(x + 13, 21, x + 16, 18);
+          it.line(x + 16, 18, x + 19, 21);
+  
+          // Signal dot
+          it.filled_circle(x + 16, 27, 2);
+        };
+  
+        draw_wifi(0);
+        draw_wifi(96);
+        it.printf(64, 12, id(sans_12), TextAlign::TOP_CENTER, "CONNECTED");
      - id: api_connected
        lambda: |-
-          if (!id(screen_enabled).state) {
-          return;
-          }
           it.image(0, 0, id(ha_favicon));
           it.image(96, 0, id(ha_favicon));
           it.printf(64, 10, id(sans_12), TextAlign:: TOP_CENTER, "READY");
 
      - id: api_disconnected
        lambda: |-
-          if (!id(screen_enabled).state) {
-          return;
-          }
           it.image(0, 0, id(ha_favicon));
           it.image(96, 0, id(ha_favicon));
           it.printf(64, 10, id(sans_12), TextAlign:: TOP_CENTER, "NO API");
@@ -597,13 +593,11 @@ display:
      - id: rebooting
        lambda: |-
         it.rectangle(0, 0, 128, 32);
-      
         it.printf(64, 16, id(clock_font), TextAlign::CENTER, "REBOOT");
-        
+       
      - id: resetting
        lambda: |-
-        it.rectangle(0, 0, 128, 32);
-      
+        it.rectangle(0, 0, 128, 32);      
         it.printf(64, 16, id(clock_font), TextAlign::CENTER, "RESET");
         
                 
@@ -896,100 +890,6 @@ binary_sensor:
     on_multi_click:
       - timing:
           - ON for 50ms to 500ms
-          - OFF for at least 400ms   # single press
-        then:
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle LED Strip";'
-              then:
-                - light.toggle: led_strip
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Onboard LED";'
-              then:
-                - light.toggle: led          
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Screen";'
-              then:
-                - switch.toggle: screen_enabled
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Next LED Strip Effect";'
-              then:
-                - light.effect.next: led_strip
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Motion Mode";'
-              then:
-                - switch.toggle: motion_activated_lights   
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Activate Voice Assistant";'
-              then:
-                - voice_assistant.start:                      
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Lights and Screen";'
-              then:
-                - light.toggle: led_strip
-                - light.toggle: led
-                - switch.toggle: screen_enabled             
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Night Mode";'
-              then:
-                - switch.toggle: night_mode                       
-      - timing:
-          - ON for 50ms to 500ms
-          - OFF for 50ms to 300ms
-          - ON for 50ms to 500ms
-          - OFF for at least 200ms    # double press
-        then:
-          - if:
-              condition:
-                lambda: 'return id(double_press_action).current_option() == "Toggle LED Strip";'
-              then:
-                - light.toggle: led_strip
-          - if:
-              condition:
-                lambda: 'return id(double_press_action).current_option() == "Toggle Onboard LED";'
-              then:
-                - light.toggle: led          
-          - if:
-              condition:
-                lambda: 'return id(double_press_action).current_option() == "Toggle Screen";'
-              then:
-                - switch.toggle: screen_enabled
-          - if:
-              condition:
-                lambda: 'return id(double_press_action).current_option() == "Next LED Strip Effect";'
-              then:
-                - light.effect.next: led_strip
-          - if:
-              condition:
-                lambda: 'return id(double_press_action).current_option() == "Toggle Motion Mode";'
-              then:
-                - switch.toggle: motion_activated_lights   
-          - if:
-              condition:
-                lambda: 'return id(double_press_action).current_option() == "Activate Voice Assistant";'
-              then:
-                - voice_assistant.start: 
-          - if:
-              condition:
-                lambda: 'return id(double_press_action).current_option() == "Toggle Lights and Screen";'
-              then:
-                - light.toggle: led_strip
-                - light.toggle: led
-                - switch.toggle: screen_enabled                      
-          - if:
-              condition:
-                lambda: 'return id(double_press_action).current_option() == "Toggle Night Mode";'
-              then:
-                - switch.toggle: night_mode                       
-      - timing:
-          - ON for 50ms to 500ms
           - OFF for 50ms to 300ms
           - ON for 50ms to 500ms
           - OFF for 50ms to 300ms
@@ -1037,7 +937,200 @@ binary_sensor:
               condition:
                 lambda: 'return id(triple_press_action).current_option() == "Toggle Night Mode";'
               then:
-                - switch.toggle: night_mode                 
+                - switch.toggle: night_mode            
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Toggle Entity 1";'
+              then:
+                - homeassistant.action:
+                    action: homeassistant.toggle
+                    variables:
+                      target_entity: !lambda |-
+                        return id(entity_1).state;
+                    data_template:
+                      entity_id: "{{ target_entity }}"            
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Toggle Entity 2";'
+              then:
+                - homeassistant.action:
+                    action: homeassistant.toggle
+                    variables:
+                      target_entity: !lambda |-
+                        return id(entity_2).state;
+                    data_template:
+                      entity_id: "{{ target_entity }}"
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Toggle Entity 3";'
+              then:
+                - homeassistant.action:
+                    action: homeassistant.toggle
+                    variables:
+                      target_entity: !lambda |-
+                        return id(entity_3).state;
+                    data_template:
+                      entity_id: "{{ target_entity }}"     
+      - timing:
+          - ON for 50ms to 500ms
+          - OFF for 50ms to 300ms
+          - ON for 50ms to 500ms
+          - OFF for at least 200ms    # double press
+        then:         
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle LED Strip";'
+              then:
+                - light.toggle: led_strip
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Onboard LED";'
+              then:
+                - light.toggle: led          
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Screen";'
+              then:
+                - switch.toggle: screen_enabled
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Next LED Strip Effect";'
+              then:
+                - light.effect.next: led_strip
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Motion Mode";'
+              then:
+                - switch.toggle: motion_activated_lights   
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Activate Voice Assistant";'
+              then:
+                - voice_assistant.start: 
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Lights and Screen";'
+              then:
+                - light.toggle: led_strip
+                - light.toggle: led
+                - switch.toggle: screen_enabled                      
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Night Mode";'
+              then:
+                - switch.toggle: night_mode        
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Entity 1";'
+              then:
+                - homeassistant.action:
+                    action: homeassistant.toggle
+                    variables:
+                      target_entity: !lambda |-
+                        return id(entity_1).state;
+                    data_template:
+                      entity_id: "{{ target_entity }}"            
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Entity 2";'
+              then:
+                - homeassistant.action:
+                    action: homeassistant.toggle
+                    variables:
+                      target_entity: !lambda |-
+                        return id(entity_2).state;
+                    data_template:
+                      entity_id: "{{ target_entity }}"
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Entity 3";'
+              then:
+                - homeassistant.action:
+                    action: homeassistant.toggle
+                    variables:
+                      target_entity: !lambda |-
+                        return id(entity_3).state;
+                    data_template:
+                      entity_id: "{{ target_entity }}"                              
+      - timing:
+          - ON for 50ms to 500ms
+          - OFF for at least 400ms   # single press
+        then:        
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle LED Strip";'
+              then:
+                - light.toggle: led_strip
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Onboard LED";'
+              then:
+                - light.toggle: led          
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Screen";'
+              then:
+                - switch.toggle: screen_enabled
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Next LED Strip Effect";'
+              then:
+                - light.effect.next: led_strip
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Motion Mode";'
+              then:
+                - switch.toggle: motion_activated_lights   
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Activate Voice Assistant";'
+              then:
+                - voice_assistant.start:                      
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Lights and Screen";'
+              then:
+                - light.toggle: led_strip
+                - light.toggle: led
+                - switch.toggle: screen_enabled             
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Night Mode";'
+              then:
+                - switch.toggle: night_mode         
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Entity 1";'
+              then:
+                - homeassistant.action:
+                    action: homeassistant.toggle
+                    variables:
+                      target_entity: !lambda |-
+                        return id(entity_1).state;
+                    data_template:
+                      entity_id: "{{ target_entity }}"            
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Entity 2";'
+              then:
+                - homeassistant.action:
+                    action: homeassistant.toggle
+                    variables:
+                      target_entity: !lambda |-
+                        return id(entity_2).state;
+                    data_template:
+                      entity_id: "{{ target_entity }}"
+          - if:
+              condition:
+                lambda: 'return id(single_press_action).current_option() == "Toggle Entity 3";'
+              then:
+                - homeassistant.action:
+                    action: homeassistant.toggle
+                    variables:
+                      target_entity: !lambda |-
+                        return id(entity_3).state;
+                    data_template:
+                      entity_id: "{{ target_entity }}"                            
       - timing:
           - ON for at least 500ms
           - OFF for at least 50ms
@@ -1060,7 +1153,13 @@ binary_sensor:
               red: 100%
               green: 50%
               blue: 0%      
-          - delay: 4s
+          - light.turn_on:
+              id: led
+              effect: Fast Pulse
+              red: 100%
+              green: 50%
+              blue: 0%                    
+          - delay: 5s
           - button.press: reboot
       - timing:
           - ON for at least 10s
@@ -1073,6 +1172,12 @@ binary_sensor:
               red: 100%
               green: 0%
               blue: 0%      
+          - light.turn_on:
+              id: led
+              effect: Fast Pulse
+              red: 100%
+              green: 0%
+              blue: 0%                  
           - delay: 5s  
           - button.press: factory_reset_btn
 
@@ -1086,19 +1191,15 @@ globals:
     initial_value: 'false'
   - id: saved_brightness
     type: float
-    initial_value: '1.0'
   - id: saved_red
     type: float
-    initial_value: '1.0'
   - id: saved_green
     type: float
-    initial_value: '1.0'
   - id: saved_blue
     type: float
-    initial_value: '1.0'
   - id: saved_effect
     type: std::string
-    initial_value: '"None"'
+    initial_value: '"${effect}"'
   - id: wifi_connected_once
     type: bool
     initial_value: "false"
@@ -1391,7 +1492,7 @@ script:
       - delay: !lambda "return (uint32_t)(id(light_timer).state * 60000);"
       - script.execute: save_led_strip_state
       - light.turn_off: led_strip
-      - light.turn_off: led  
+      - light.turn_off: led
       - switch.turn_off: screen_enabled  
   - id: enter_night_mode
     mode: restart
@@ -1407,16 +1508,17 @@ script:
             - voice_assistant.stop:
             - script.execute: stop_wake_word
             - delay: !lambda return (uint32_t)(id(night_mode_duration).state * 3600000);
-            - switch.turn_off: night_mode
-            - script.execute: reset_led
-            - script.execute: restore_led_strip_state
-            - switch.turn_on: screen_enabled
-            - script.execute: start_wake_word
+            - switch.turn_off: night_mode  
           else:
             - script.execute: reset_led
             - script.execute: restore_led_strip_state
             - switch.turn_on: screen_enabled
             - script.execute: start_wake_word
+            - if:
+                condition:
+                  - switch.is_on: lights_timer_enabled
+                then: 
+                  - script.execute: light_timeout              
   - id: reset_led
     then:
       - light.turn_on:
@@ -1465,31 +1567,48 @@ script:
           then:
             - micro_wake_word.stop:
 
-  - id: save_led_strip_state          # Save the LED strip's current state when changing the color/effects for an event so that it can return to the prior state when event ends
+  - id: save_led_strip_state        
     then:
       - lambda: |-
-          id(saved_on) = id(led_strip).current_values.is_on();
-          id(saved_brightness) = id(led_strip).current_values.get_brightness();
-          id(saved_red) = id(led_strip).current_values.get_red();
-          id(saved_green) = id(led_strip).current_values.get_green();
-          id(saved_blue) = id(led_strip).current_values.get_blue();
-          id(saved_effect) = id(led_strip).get_effect_name().c_str();
+          bool is_on = id(led_strip).current_values.is_on();
+          id(saved_on) = is_on;
 
-  - id: restore_led_strip_state       # Restore LED strip state after event
+          if (is_on) {
+            std::string effect = id(led_strip).get_effect_name();
+            if (effect != "None") {
+              id(saved_effect) = effect.c_str();
+            } else {
+              id(saved_brightness) = id(led_strip).current_values.get_brightness();
+              id(saved_red) = id(led_strip).current_values.get_red();
+              id(saved_green) = id(led_strip).current_values.get_green();
+              id(saved_blue) = id(led_strip).current_values.get_blue();
+              id(saved_effect) = "None";
+            }
+          }
+
+  - id: restore_led_strip_state      
     then:
       - if:
           condition:
             lambda: 'return id(saved_on);'
           then:
-            - light.turn_on:
-                id: led_strip
-                brightness: !lambda 'return id(saved_brightness);'
-                red: !lambda 'return id(saved_red);'
-                green: !lambda 'return id(saved_green);'
-                blue: !lambda 'return id(saved_blue);'
-                effect: !lambda 'return id(saved_effect);'
+            - if:
+                condition:
+                  lambda: 'return id(saved_effect) != "None";'
+                then:
+                  - light.turn_on:
+                      id: led_strip
+                      effect: !lambda 'return id(saved_effect);'
+                else:
+                  - light.turn_on:
+                      id: led_strip
+                      effect: "None"
+                      brightness: !lambda 'return id(saved_brightness);'
+                      red: !lambda 'return id(saved_red);'
+                      green: !lambda 'return id(saved_green);'
+                      blue: !lambda 'return id(saved_blue);'
           else:       
-            - light.turn_on: led_strip
+           - light.turn_on: led_strip
   - id: motion_detected
     then:
       - if:
@@ -1517,7 +1636,6 @@ script:
                 condition:
                   switch.is_on: lights_timer_enabled
                 then:
-                  - script.execute: save_led_strip_state
                   - script.execute: light_timeout
                 else:    
                   - wait_until:
@@ -1571,7 +1689,7 @@ switch:
       then:
         - script.stop: motion_detected
   - platform: template
-    name: "Night Mode"
+    name: "Activate Night Mode Now"
     id: night_mode
     optimistic: true
     icon: mdi:sleep
@@ -1677,11 +1795,14 @@ select:
       - "Toggle Motion Mode"
       - "Activate Voice Assistant"
       - "Toggle Night Mode"  
+      - "Toggle Entity 1"
+      - "Toggle Entity 2"  
+      - "Toggle Entity 3"           
     on_value:
       then:
        - if:
           condition:
-            lambda: return !id(wifi_connected_once);
+            lambda: return !id(wifi_connected_once); # needed to prevent crash on boot
           then:
           else:
             - script.execute: confirm_button_action_change        
@@ -1702,11 +1823,14 @@ select:
       - "Toggle Motion Mode"
       - "Activate Voice Assistant"     
       - "Toggle Night Mode"     
+      - "Toggle Entity 1"
+      - "Toggle Entity 2"  
+      - "Toggle Entity 3"   
     on_value:
       then:
        - if:
           condition:
-            lambda: return !id(wifi_connected_once);
+            lambda: return !id(wifi_connected_once); # needed to prevent crash on boot
           then:
           else:
             - script.execute: confirm_button_action_change   
@@ -1727,12 +1851,37 @@ select:
       - "Toggle Motion Mode"
       - "Activate Voice Assistant"  
       - "Toggle Night Mode"    
+      - "Toggle Entity 1"
+      - "Toggle Entity 2"  
+      - "Toggle Entity 3"    
     on_value:
       then:
        - if:
           condition:
-            lambda: return !id(wifi_connected_once);
+            lambda: return !id(wifi_connected_once); # needed to prevent crash on boot
           then:
           else:
             - script.execute: confirm_button_action_change    
              
+text:
+  - platform: template
+    name: "Home Assistant Action 1"
+    id: entity_1
+    mode: TEXT
+    optimistic: true
+    entity_category: config
+    restore_value: true
+  - platform: template
+    name: "Home Assistant Action 2"
+    id: entity_2
+    mode: TEXT
+    optimistic: true
+    entity_category: config   
+    restore_value: true
+  - platform: template
+    name: "Home Assistant Action 3"
+    id: entity_3
+    mode: TEXT
+    optimistic: true
+    entity_category: config       
+    restore_value: true

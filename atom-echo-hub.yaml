@@ -14,7 +14,7 @@ esp32:
     advanced:
       sram1_as_iram: true
       flash_chip: gd
-     
+      
 api:
   encryption:
     key: super_secret_encryption_key  # Generate real encryption key or use secrets.yaml
@@ -869,7 +869,7 @@ number:
     max_value: 24
     step: 0.25
     mode: box     
-  - platform: template
+  - platform: template                
     name: "Night Mode Scheduled Start Time (HHMM 24 hr format)"
     id: night_mode_start
     optimistic: true
@@ -991,7 +991,7 @@ binary_sensor:
           - OFF for 50ms to 300ms
           - ON for 50ms to 500ms
           - OFF for at least 200ms    # double press
-        then:        
+        then:
           - if:
               condition:
                 lambda: 'return id(double_press_action).current_option() == "Toggle LED Strip";'
@@ -1073,90 +1073,85 @@ binary_sensor:
         then:
           - if:
               condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle LED Strip";'
-              then:
-                - light.toggle: led_strip
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Onboard LED";'
-              then:
-                - light.toggle: led          
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Screen";'
-              then:
-                - switch.toggle: screen_enabled
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Next LED Strip Effect";'
-              then:
-                - light.effect.next: led_strip
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Motion Mode";'
-              then:
-                - switch.toggle: motion_activated_lights   
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Activate Voice Assistant";'
-              then:
-                - voice_assistant.start:                      
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Lights and Screen";'
-              then:
-                - light.toggle: led_strip
-                - light.toggle: led
-                - switch.toggle: screen_enabled             
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Night Mode";'
-              then:
-                - switch.toggle: night_mode         
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Entity 1";'
-              then:
-                - homeassistant.action:
-                    action: homeassistant.toggle
-                    variables:
-                      target_entity: !lambda |-
-                        return id(entity_1).state;
-                    data_template:
-                      entity_id: "{{ target_entity }}"            
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Entity 2";'
-              then:
-                - homeassistant.action:
-                    action: homeassistant.toggle
-                    variables:
-                      target_entity: !lambda |-
-                        return id(entity_2).state;
-                    data_template:
-                      entity_id: "{{ target_entity }}"
-          - if:
-              condition:
-                lambda: 'return id(single_press_action).current_option() == "Toggle Entity 3";'
-              then:
-                - homeassistant.action:
-                    action: homeassistant.toggle
-                    variables:
-                      target_entity: !lambda |-
-                        return id(entity_3).state;
-                    data_template:
-                      entity_id: "{{ target_entity }}"                            
-      - timing:
-          - ON for at least 500ms
-          - OFF for at least 50ms
-        then:
-          - if:
-              condition:
                 switch.is_on: timer_ringing
               then:
                 - switch.turn_off: timer_ringing
-              else:
-                - script.execute: start_wake_word
+              else:    
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Toggle LED Strip";'
+                    then:
+                      - light.toggle: led_strip
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Toggle Onboard LED";'
+                    then:
+                      - light.toggle: led          
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Toggle Screen";'
+                    then:
+                      - switch.toggle: screen_enabled
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Next LED Strip Effect";'
+                    then:
+                      - light.effect.next: led_strip
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Toggle Motion Mode";'
+                    then:
+                      - switch.toggle: motion_activated_lights   
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Activate Voice Assistant";'
+                    then:
+                      - voice_assistant.start:                      
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Toggle Lights and Screen";'
+                    then:
+                      - light.toggle: led_strip
+                      - light.toggle: led
+                      - switch.toggle: screen_enabled             
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Toggle Night Mode";'
+                    then:
+                      - switch.toggle: night_mode         
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Toggle Entity 1";'
+                    then:
+                      - homeassistant.action:
+                          action: homeassistant.toggle
+                          variables:
+                            target_entity: !lambda |-
+                              return id(entity_1).state;
+                          data_template:
+                            entity_id: "{{ target_entity }}"            
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Toggle Entity 2";'
+                    then:
+                      - homeassistant.action:
+                          action: homeassistant.toggle
+                          variables:
+                            target_entity: !lambda |-
+                              return id(entity_2).state;
+                          data_template:
+                            entity_id: "{{ target_entity }}"
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Toggle Entity 3";'
+                    then:
+                      - homeassistant.action:
+                          action: homeassistant.toggle
+                          variables:
+                            target_entity: !lambda |-
+                              return id(entity_3).state;
+                          data_template:
+                            entity_id: "{{ target_entity }}"                            
       - timing:
           - ON for at least 5s
           - OFF for at least 50ms   # 5 second press - reboot
@@ -1203,7 +1198,7 @@ globals:
     initial_value: "false"
   - id: saved_on
     type: bool
-    initial_value: 'false'
+    initial_value: "false"
   - id: saved_brightness
     type: float
   - id: saved_red
@@ -1813,6 +1808,7 @@ select:
       - "Toggle Entity 1"
       - "Toggle Entity 2"  
       - "Toggle Entity 3"           
+      - "Disabled"  
     on_value:
       then:
        - if:
@@ -1840,7 +1836,8 @@ select:
       - "Toggle Night Mode"     
       - "Toggle Entity 1"
       - "Toggle Entity 2"  
-      - "Toggle Entity 3"   
+      - "Toggle Entity 3" 
+      - "Disabled"  
     on_value:
       then:
        - if:
@@ -1868,7 +1865,8 @@ select:
       - "Toggle Night Mode"    
       - "Toggle Entity 1"
       - "Toggle Entity 2"  
-      - "Toggle Entity 3"    
+      - "Toggle Entity 3"  
+      - "Disabled"  
     on_value:
       then:
        - if:

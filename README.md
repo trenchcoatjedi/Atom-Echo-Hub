@@ -125,7 +125,7 @@ Several timings are configurable in Home Assistant through input numbers.
 |---|---:|---:|---:|---|
 | Motion Keep Time | 30 sec | 0–3600 sec | 1 sec | Sets the ESPHome delayed-off filter interval for the motion binary sensor. A **Motion Keep Time** of 0 seconds disables the delayed-off filter entirely and motion keep time behavior defaults to the hardware settings of the HC-SR501's jumper and potentiometer.|
 | Light Timer Delay | 30 min | 1–1440 min | 1 min | Sets how long before the light off timer turns the lights off. |
-| Night Mode Duration | 6.5 hrs | 1–24 hrs | 0.25 hr | Sets how long night mode remains active once initiated. |
+| Night Mode Duration | 6.5 hrs | 1–24 hrs | 0.25 hr | Sets how long night mode remains active once initiated. If changed while night mode is active, night mode must end or be turned off for the new value to take effect. |
 | Night Mode Scheduled Start Time | 2230 (10:30 PM) | 0–2359 | 1 | Sets the scheduled night-mode start time in 24-hour `HHMM` format. Leading zeros are not necessary and ignored if used (eg. 7 = 0007 = 12:07 AM). |
 
 ## Motion and Automatic Behavior

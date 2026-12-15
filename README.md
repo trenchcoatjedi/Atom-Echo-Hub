@@ -60,7 +60,7 @@ The Hub uses the LED strip and the integrated Atom Echo LED for some connection 
 | Activity | LED strip | Atom Echo LED | OLED Display |
 |---|---|---|---|
 | Booting/Searching for Wi-Fi Connection | `Scan`, white color | `Slow Pulse`, white color | OLED shows "BOOTING" with progress bar |
-| Wi-Fi connects for the first time | Uses the configured initial effect (`Dreamy` by default); the configuration saves the strip state. | No effect assigned. | OLED briefly shows Wi-Fi connected page, then returns to the time page. |
+| Wi-Fi connects for the first time | Uses the configured initial effect (`Dreamy` by default); the configuration saves the strip state. | Sets the idle LED state (soft white). | OLED briefly shows Wi-Fi connected page, then returns to the time page. |
 | Wi-Fi disconnects after a successful connection | `Slow Pulse`, orange/amber color. | `Slow Pulse`, orange/amber color. | OLED shows the Wi-Fi disconnected page until reconnected. |
 | API client connects | Restores the last LED strip state; no new strip color/effect is specified for this event. | Sets the idle LED state (soft white). | OLED shows API connected, then returns to the time page. |
 | API client disconnects while Wi-Fi is connected | `Slow Pulse`, yellow color. | `Slow Pulse`, yellow color. | OLED shows “NO API”; wake-word handling is stopped until reconnected. |

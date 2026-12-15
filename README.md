@@ -94,10 +94,9 @@ Single-, double-, and triple-presses of the M5Stack Atom Echo button have config
     <img src="enable_actions.png" width="400">
 </p><br>
 
-There are three fixed actions that apply when the button is held down for specified times.
+There are two fixed actions that apply when the button is held down for specified times.
 | Input | Function | Action |
 |---|---|---|
-| Hold for at least 500 ms | Stop Timer | Stop the ringing timer if active; otherwise start wake-word listening | 
 | Hold for at least 5 seconds | Reboot | OLED will display "REBOOT" and LED Strip and Atom Echo LED will show `Fast Pulse` effect with dark orange color. |
 | Hold for at least 10 seconds | Factory Reset | OLED will display "RESET" and LED Strip and Atom Echo LED will show `Fast Pulse` effect with red color. | 
 

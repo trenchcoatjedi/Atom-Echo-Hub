@@ -55,7 +55,7 @@ The configuration defines a fallback access point named `Atom Echo Hub Fallback 
 
 ## Activity indicators
 
-The Hub uses the LED strip and the integrated Atom Echo LED for some connection and voice-assistant events. The OLED screen also displays status text or graphics. Indicators are temporary and the previous LED strip state is restored after events terminate.
+The Hub uses the LED strip and the integrated Atom Echo LED for some connection and voice-assistant events. The OLED screen also displays status text or graphics. Indicators are temporary and the previous LED strip state is restored after events terminate. Wi-Fi and API status lighting effects are disabled by night mode. If there is a change to Wi-Fi or API status during night mode, the indicators will trigger when night mode ends.
 
 | Activity | LED strip | Atom Echo LED | OLED Display |
 |---|---|---|---|

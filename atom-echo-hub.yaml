@@ -56,47 +56,57 @@ wifi:
     ssid: Atom Echo Hub Fallback Wifi
   on_connect:
     then:
-      - display.page.show: wifi_connected
-      - if:
+      - if: 
           condition:
-            lambda: return !id(wifi_connected_once);
-          then:
-            - light.turn_on:
-                id: led_strip
-                effect: ${effect}
-            - script.execute: reset_led
-            - script.execute: save_led_strip_state  
-          else:
-            - script.execute: reset_led
-            - script.execute: restore_led_strip_state
+            switch.is_off: night_mode
+          then:  
+            - display.page.show: wifi_connected
+            - if:
+                condition:
+                  lambda: return !id(wifi_connected_once);
+                then:
+                  - light.turn_on:
+                      id: led_strip
+                      effect: ${effect}
+                  - script.execute: reset_led
+                  - script.execute: save_led_strip_state  
+                  - delay: 4s  
+                  - display.page.show: current_time                     
+                else:
+                  - script.execute: reset_led
+                  - script.execute: restore_led_strip_state
+                  - delay: 4s  
+                  - display.page.show: current_time  
       - lambda: |-
           if (id(wifi_disconnected_after_connect)) {
             id(wifi_reconnected) = true;
           } else {
           }
           id(wifi_connected_once) = true;
-      - delay: 4s  
-      - display.page.show: current_time
   on_disconnect:
     then:
       - lambda: |-
           if (id(wifi_connected_once)) {
             id(wifi_disconnected_after_connect) = true;
           }
-      - script.execute: save_led_strip_state
-      - display.page.show: wifi_disconnected      
-      - light.turn_on:
-            id: led_strip
-            effect: Slow Pulse
-            red: 100%
-            green: 50%
-            blue: 0%           
-      - light.turn_on:
-            id: led
-            effect: Slow Pulse
-            red: 100%
-            green: 50%
-            blue: 0%    
+      - if: 
+          condition:
+            switch.is_off: night_mode
+          then:  
+            - script.execute: save_led_strip_state
+            - display.page.show: wifi_disconnected      
+            - light.turn_on:
+                  id: led_strip
+                  effect: Slow Pulse
+                  red: 100%
+                  green: 50%
+                  blue: 0%           
+            - light.turn_on:
+                  id: led
+                  effect: Slow Pulse
+                  red: 100%
+                  green: 50%
+                  blue: 0%    
 captive_portal:
   
 esphome:
@@ -118,7 +128,24 @@ esphome:
             red: 100%
             green: 100%
             blue: 100%
-      
+        - delay: 90s
+        - if:
+            condition:
+              - lambda: |-
+                 return !id(motion).has_state() ||
+                        !id(motion).state;
+              - switch.is_on: motion_activated_lights
+            then: 
+              - if: 
+                  condition:
+                    switch.is_on: lights_timer_enabled
+                  then:
+                    - script.execute: light_timeout
+                  else:    
+                  - script.execute: save_led_strip_state    
+                  - switch.turn_off: screen_enabled       
+                  - light.turn_off: led    
+                  - light.turn_off: led_strip   
 ota:
   - platform: esphome
     id: ota_esphome
@@ -757,18 +784,24 @@ voice_assistant:
     - script.execute: restore_led_strip_state
     - display.page.show: current_time  
   on_client_connected:
-    - script.execute: restore_led_strip_state  
-    - script.execute: reset_led   
-    - display.page.show: api_connected
-    - delay: 4s
-    - script.execute: start_wake_word  
-    - display.page.show: current_time
+    - if:
+        condition:
+          switch.is_off: night_mode
+        then:
+          - script.execute: restore_led_strip_state  
+          - script.execute: reset_led   
+          - display.page.show: api_connected
+          - delay: 4s
+          - script.execute: start_wake_word  
+          - display.page.show: current_time
   on_client_disconnected:
       - if:
           condition:
-            wifi.connected:
+            - wifi.connected:
+            - switch.is_off: night_mode  
           then:     
             - script.execute: save_led_strip_state
+            - script.execute: stop_wake_word              
             - light.turn_on:
                 id: led_strip
                 red: 100%
@@ -781,8 +814,13 @@ voice_assistant:
                 green: 75%
                 blue: 0%
                 effect: Slow Pulse
-            - script.execute: stop_wake_word
             - display.page.show: api_disconnected
+          else:
+            - if: 
+                condition:
+                  wifi.connected:
+                then:
+                  - script.execute: stop_wake_word  
   on_timer_finished:
     - script.execute: stop_wake_word
     - wait_until:
@@ -832,10 +870,10 @@ number:
       then:
         - if:
             condition:
-              binary_sensor.is_on: motion
+              script.is_running: motion_detected
             then:
-              - lambda: |-
-                  id(motion).publish_state(false); 
+              - script.stop: motion_detected
+              - script.execute: motion_detected  
   - platform: template
     name: "Light Timer Delay"
     id: light_timer
@@ -1231,14 +1269,6 @@ light:
     channel_colors: GRB
     default_transition_length: 0s
     restore_mode: RESTORE_DEFAULT_ON
-    on_turn_on:
-       then:
-        - if:
-            condition:
-              lambda: 'return id(saved_on);'
-            then:
-              - script.execute: restore_led_strip_state
-            else:    
     effects:
       - pulse:
           name: "Slow Pulse"
@@ -1509,7 +1539,7 @@ script:
     then:
       - if:
           condition:
-            - switch.is_on: night_mode
+            switch.is_on: night_mode
           then:
             - script.execute: save_led_strip_state
             - light.turn_off: led_strip
@@ -1518,17 +1548,79 @@ script:
             - voice_assistant.stop:
             - script.execute: stop_wake_word
             - delay: !lambda return (uint32_t)(id(night_mode_duration).state * 3600000);
-            - switch.turn_off: night_mode  
+            - switch.turn_off: night_mode
           else:
-            - script.execute: reset_led
-            - script.execute: restore_led_strip_state
-            - switch.turn_on: screen_enabled
-            - script.execute: start_wake_word
             - if:
                 condition:
-                  - switch.is_on: lights_timer_enabled
-                then: 
-                  - script.execute: light_timeout              
+                  not:
+                    - wifi.connected:
+                then:
+                  - switch.turn_on: screen_enabled
+                  - display.page.show: wifi_disconnected
+                  - light.turn_on:
+                      id: led_strip
+                      effect: Slow Pulse
+                      red: 100%
+                      green: 50%
+                      blue: 0%
+                  - light.turn_on:
+                      id: led
+                      effect: Slow Pulse
+                      red: 100%
+                      green: 50%
+                      blue: 0%
+            - if:
+                condition:
+                   all:
+                     - wifi.connected:
+                     - not:
+                        api.connected:
+                then:
+                  - switch.turn_on: screen_enabled    
+                  - display.page.show: api_disconnected
+                  - light.turn_on:
+                      id: led_strip
+                      red: 100%
+                      green: 75%
+                      blue: 0%
+                      effect: Slow Pulse
+                  - light.turn_on:
+                      id: led
+                      red: 100%
+                      green: 75%
+                      blue: 0%
+                      effect: Slow Pulse
+            - if:
+                condition:
+                  all:
+                   - wifi.connected:
+                   - api.connected:
+                then:
+                  - script.execute: reset_led
+                  - script.execute: restore_led_strip_state
+                  - switch.turn_on: screen_enabled
+                  - script.execute: start_wake_word
+            - if:
+                condition:
+                  all:
+                    - lambda: |
+                        return !id(motion).has_state() ||
+                               !id(motion).state;
+                    - switch.is_on: motion_activated_lights
+                    - wifi.connected:
+                    - api.connected:
+                then:
+                  - if:
+                      condition:
+                        switch.is_on: lights_timer_enabled
+                      then:
+                        - script.execute: light_timeout
+                      else:
+                        - script.execute: save_led_strip_state
+                        - switch.turn_off: screen_enabled
+                        - light.turn_off: led
+                        - light.turn_off: led_strip
+                    
   - id: reset_led
     then:
       - light.turn_on:
@@ -1579,22 +1671,27 @@ script:
 
   - id: save_led_strip_state        
     then:
-      - lambda: |-
-          bool is_on = id(led_strip).current_values.is_on();
-          id(saved_on) = is_on;
-
-          if (is_on) {
-            std::string effect = id(led_strip).get_effect_name();
-            if (effect != "None") {
-              id(saved_effect) = effect.c_str();
-            } else {
-              id(saved_brightness) = id(led_strip).current_values.get_brightness();
-              id(saved_red) = id(led_strip).current_values.get_red();
-              id(saved_green) = id(led_strip).current_values.get_green();
-              id(saved_blue) = id(led_strip).current_values.get_blue();
-              id(saved_effect) = "None";
-            }
-          }
+      - if:
+          condition:
+            light.is_on: led_strip
+          then:  
+            - lambda: |-
+                bool is_on = id(led_strip).current_values.is_on();
+                id(saved_on) = is_on;
+      
+                if (is_on) {
+                  std::string effect = id(led_strip).get_effect_name();
+                  if (effect != "None") {
+                    id(saved_effect) = effect.c_str();
+                    id(saved_brightness) = id(led_strip).current_values.get_brightness();
+                  } else {
+                    id(saved_brightness) = id(led_strip).current_values.get_brightness();
+                    id(saved_red) = id(led_strip).current_values.get_red();
+                    id(saved_green) = id(led_strip).current_values.get_green();
+                    id(saved_blue) = id(led_strip).current_values.get_blue();
+                    id(saved_effect) = "None";
+                  }
+                }
 
   - id: restore_led_strip_state      
     then:
@@ -1609,6 +1706,7 @@ script:
                   - light.turn_on:
                       id: led_strip
                       effect: !lambda 'return id(saved_effect);'
+                      brightness: !lambda 'return id(saved_brightness);'
                 else:
                   - light.turn_on:
                       id: led_strip
@@ -1652,8 +1750,8 @@ script:
                       binary_sensor.is_off: motion
                   - script.execute: save_led_strip_state    
                   - switch.turn_off: screen_enabled       
-                  - light.turn_off: led_strip 
                   - light.turn_off: led    
+                  - light.turn_off: led_strip   
   - id: confirm_button_action_change
     then:
       - if:
@@ -1808,7 +1906,7 @@ select:
       - "Toggle Entity 1"
       - "Toggle Entity 2"  
       - "Toggle Entity 3"           
-      - "Disabled"  
+      - "Disabled"          
     on_value:
       then:
        - if:
@@ -1836,7 +1934,7 @@ select:
       - "Toggle Night Mode"     
       - "Toggle Entity 1"
       - "Toggle Entity 2"  
-      - "Toggle Entity 3" 
+      - "Toggle Entity 3"   
       - "Disabled"  
     on_value:
       then:
@@ -1865,7 +1963,7 @@ select:
       - "Toggle Night Mode"    
       - "Toggle Entity 1"
       - "Toggle Entity 2"  
-      - "Toggle Entity 3"  
+      - "Toggle Entity 3"    
       - "Disabled"  
     on_value:
       then:

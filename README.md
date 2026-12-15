@@ -121,7 +121,7 @@ If one or more Atom Echo button action selects are set to one of the "Toggle Ent
 
 Several timings are configurable in Home Assistant through input numbers.
 
-| Input number | Default | Range | Step | Purpose |
+| Input number | Default | Range | Step | Purpose/Notes |
 |---|---:|---:|---:|---|
 | Motion Keep Time | 30 sec | 0–3600 sec | 1 sec | Sets the ESPHome delayed-off filter interval for the motion binary sensor. A **Motion Keep Time** of 0 seconds disables the delayed-off filter entirely and motion keep time behavior defaults to the hardware settings of the HC-SR501's jumper and potentiometer.|
 | Light Timer Delay | 30 min | 1–1440 min | 1 min | Sets how long before the light off timer turns the lights off. |

@@ -114,7 +114,7 @@ If one or more Atom Echo button action selects are set to one of the "Toggle Ent
 | `automation` | enable or disable automation but **will not trigger** the automation |
 | `scene` | activate scene only | 
 | `button` | press action only since buttons are stateless | 
-| `cover` | uses cover_open and cover_close but will sometimes be integration dependent |
+| `cover` | integration and device dependent; may not work with all cover entities |
 | `group` | can enable or disable certain groups |
 
 ## Configurable Timings

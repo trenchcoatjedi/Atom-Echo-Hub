@@ -20,6 +20,7 @@ api:
     key: super_secret_encryption_key  # Generate real encryption key or use secrets.yaml
   
 preferences:
+  id: prefs
   flash_write_interval: 24h
   
 time:
@@ -1194,6 +1195,7 @@ binary_sensor:
           - ON for at least 5s
           - OFF for at least 50ms   # 5 second press - reboot
         then:
+          - component.update: prefs
           - display.page.show: rebooting
           - light.turn_on:
               id: led_strip

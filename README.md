@@ -84,7 +84,7 @@ There are user exposed switches with functions that effect the device behavior c
 
 ## Button Actions
 
-Single-, double-, and triple-presses of the M5Stack Atom Echo button have configurable actions that are set in Home Assistant using **Button 1 Press Action**, **Button 2 Presses Action**, and **Button 3 Presses Action** selects. The available choices are the same for each press count. If the timer is ringing, a single press will silence the timer. If an action set to Disabled, button press(es) will do nothing.
+Single-, double-, and triple-presses of the M5Stack Atom Echo button have configurable actions that are set in Home Assistant using **Button 1 Press Action**, **Button 2 Presses Action**, and **Button 3 Presses Action** selects. The available choices are the same for each press count. If the timer is ringing, a single press will silence the timer. If an action set to Disabled, button press(es) will do nothing. Button press actions are still fire when night mode is activated.
 
 | Configurable action | Toggle LED Strip; Toggle Onboard LED; Toggle Screen; Toggle Lights and Screen; Next LED Strip Effect; Toggle Motion Mode; Activate Voice Assistant; Toggle Night Mode, Toggle Entity 1, Toggle Entity 2, Toggle Entity 3, Disabled |
 |---|---|

@@ -62,6 +62,7 @@ The Hub uses the LED strip and the integrated Atom Echo LED for some connection 
 | Booting/Searching for Wi-Fi Connection | `Scan`, white color | `Slow Pulse`, white color | OLED shows "BOOTING" with progress bar |
 | Wi-Fi connects for the first time | Uses the configured initial effect (`Dreamy` by default); the configuration saves the strip state. | Sets the idle LED state (soft white). | OLED briefly shows Wi-Fi connected page, then returns to the time page. |
 | Wi-Fi disconnects after a successful connection | `Slow Pulse`, orange/amber color. | `Slow Pulse`, orange/amber color. | OLED shows the Wi-Fi disconnected page until reconnected. |
+| Wi-Fi connected but API not connected | No effect assigned. | No effect assigned. | OLED shows "WAITING FOR API" |
 | API client connects | Restores the last LED strip state; no new strip color/effect is specified for this event. | Sets the idle LED state (soft white). | OLED shows API connected, then returns to the time page. |
 | API client disconnects while Wi-Fi is connected | `Slow Pulse`, yellow color. | `Slow Pulse`, yellow color. | OLED shows “NO API”; wake-word handling is stopped until reconnected. |
 | Voice assistant listening | `Slow Pulse`, blue color. | `Slow Pulse`, blue color. | OLED shows the listening animation. |
@@ -78,16 +79,19 @@ There are user exposed switches with functions that effect the device behavior c
 |---|---|---|
 | Lights Off Timer | Off | Enables or disables the lights off countdown. When enabled, the timer turns off the lights and screen after the configured **Light Timer Delay**. |
 | Motion Activated Mode | On | Allows motion to turn on the screen and lights when night mode is off. If Lights Off Timer is enabled, lights and screen will turn off after the configured **Light Timer Delay** instead of when motion keep time expires. |
-| Activate Night Mode Now | Off | Starts night mode immediately. Night mode turns off the lights and screen, stops wake-word listening, and ends after the configured duration. |
+| Activate Night Mode Now | Off | Starts night mode immediately. Night mode turns off the lights and screen, stops wake-word listening, and ends after the configured **Night Mode Duration**. |
 | Activate Night Mode at Scheduled Time | Off | Enables or disables automatic night-mode activation at the configured **Scheduled Start Time**. |
 | OLED Screen | On | Enables or disables the OLED display. |
+| Voice Assistant| On | Enables or disables voice assistant and wake word detection. Onboard LED is off when voice assistant is disabled. |
 
 ## Button Actions
 
-Single-, double-, and triple-presses of the M5Stack Atom Echo button have configurable actions that are set in Home Assistant using **Button 1 Press Action**, **Button 2 Presses Action**, and **Button 3 Presses Action** selects. The available choices are the same for each press count. If the timer is ringing, a single press will silence the timer. If an action set to Disabled, button press(es) will do nothing. Button press actions are still fire when night mode is activated.
+Single-, double-, and triple-presses of the M5Stack Atom Echo button have configurable actions that are set in Home Assistant using **Button 1 Press Action**, **Button 2 Presses Action**, and **Button 3 Presses Action** selects. The available choices are the same for each press count. If the timer is ringing, a single press will silence the timer. If an action set to Disabled, button press(es) will do nothing. Button press actions still fire when night mode is active.
 
-| Configurable action | Toggle LED Strip; Toggle Onboard LED; Toggle Screen; Toggle Lights and Screen; Next LED Strip Effect; Toggle Motion Mode; Activate Voice Assistant; Toggle Night Mode, Toggle Entity 1, Toggle Entity 2, Toggle Entity 3, Disabled |
+| Configurable action | Toggle LED Strip; Toggle Onboard LED; Toggle Screen; Toggle Lights and Screen; Next LED Strip Effect; Toggle Motion Mode; Activate Voice Assistant*; Toggle Voice Assistant, Toggle Night Mode, Toggle Entity 1, Toggle Entity 2, Toggle Entity 3, Disabled |
 |---|---|
+
+* Activate Voice Assistant requires the Voice Assistant switch to be turned on.
 
 **Home Assistant action permission must be enabled for Toggle Entity actions to work.** To enable, go to Home Assistant Settings->Integrations->ESPHome then click the gear next to the device and tick the "Allow the device to performe Home Assistant Actions box (see image).<br>
 <p align="center">
@@ -109,12 +113,11 @@ If one or more Atom Echo button action selects are set to one of the "Toggle Ent
 | Entity Type | Caveats |
 |---|---|
 | `light`, `switch`, `fan`, `humidifier`, `media_player`, `vacuum`, `valve`, `water_heater`, `remote`, `camera`, `siren`, `schedule` and `input_boolean` | will toggle on or off depending on current state |
-| `climate` | integration and device dependent; may not work with all climate entities | 
+| `climate` and `cover` | integration and device dependent; may not work with all entities | 
 | `script` | starts or stops a running script | 
 | `automation` | enable or disable automation but **will not trigger** the automation |
 | `scene` | activate scene only | 
-| `button` | press action only since buttons are stateless | 
-| `cover` | integration and device dependent; may not work with all cover entities |
+| `button` | press action only (since buttons are stateless) | 
 | `group` | can enable or disable certain groups |
 
 ## Configurable Timings
@@ -125,7 +128,7 @@ Several timings are configurable in Home Assistant through input numbers.
 |---|---:|---:|---:|---|
 | Motion Keep Time | 30 sec | 0–3600 sec | 1 sec | Sets the ESPHome delayed-off filter interval for the motion binary sensor. A **Motion Keep Time** of 0 seconds disables the delayed-off filter entirely and motion keep time behavior defaults to the hardware settings of the HC-SR501's jumper and potentiometer.|
 | Light Timer Delay | 30 min | 1–1440 min | 1 min | Sets how long before the light off timer turns the lights off. |
-| Night Mode Duration | 6.5 hrs | 1–24 hrs | 0.25 hr | Sets how long night mode remains active once initiated. If changed while night mode is active, night mode must end or be turned off for the new value to take effect. |
+| Night Mode Duration | 7.75 hrs | 1–24 hrs | 0.25 hr | Sets how long night mode remains active once initiated. If changed while night mode is active, night mode must end or be turned off for the new value to take effect. |
 | Night Mode Scheduled Start Time | 2230 (10:30 PM) | 0–2359 | 1 | Sets the scheduled night-mode start time in 24-hour `HHMM` format. Leading zeros are not necessary and ignored if used (eg. 7 = 0007 = 12:07 AM). |
 
 ## Motion and Automatic Behavior

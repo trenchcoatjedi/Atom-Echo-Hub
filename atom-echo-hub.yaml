@@ -69,12 +69,21 @@ wifi:
                   - light.turn_on:
                       id: led_strip
                       effect: ${effect}
-                  - script.execute: reset_led
+                  - if:
+                      condition:
+                        switch.is_on: va_enabled
+                      then:
+                        - script.execute: reset_led               
+                  - lambda: id(temp_effect) = false;       
                   - script.execute: save_led_strip_state  
                   - delay: 4s  
                   - display.page.show: current_time                     
                 else:
-                  - script.execute: reset_led
+                  - if:
+                      condition:
+                        switch.is_on: va_enabled
+                      then:
+                        - script.execute: reset_led  
                   - script.execute: restore_led_strip_state
                   - delay: 4s  
                   - display.page.show: current_time  
@@ -90,12 +99,15 @@ wifi:
           if (id(wifi_connected_once)) {
             id(wifi_disconnected_after_connect) = true;
           }
+      - script.stop: motion_detected
+      - script.stop: light_timeout      
       - if: 
           condition:
             switch.is_off: night_mode
           then:  
             - script.execute: save_led_strip_state
             - display.page.show: wifi_disconnected      
+            - lambda: id(temp_effect) = true;  
             - light.turn_on:
                   id: led_strip
                   effect: Slow Pulse
@@ -129,13 +141,15 @@ esphome:
             red: 100%
             green: 100%
             blue: 100%
-        - delay: 90s
+        - delay: 70s
         - if:
             condition:
-              - lambda: |-
-                 return !id(motion).has_state() ||
-                        !id(motion).state;
-              - switch.is_on: motion_activated_lights
+              all: 
+                - lambda:  return !id(motion).has_state() || !id(motion).state;
+                - switch.is_on: motion_activated_lights
+                - wifi.connected:
+                - api.connected:
+                - light.is_on: led_strip    
             then: 
               - if: 
                   condition:
@@ -233,7 +247,7 @@ display:
         it.rectangle(0, 0, 128, 32);
          
         if (!id(time_synced)) {
-          it.print(64, 10, id(sans_12), TextAlign::TOP_CENTER, "TIME SYNCHING");
+          it.print(64, 10, id(sans_12), TextAlign::TOP_CENTER, "WAIT FOR API");
           return;
         }
       
@@ -683,6 +697,7 @@ media_player:
             - microphone.is_capturing:
           then:
             - script.execute: stop_wake_word
+      - lambda: id(temp_effect) = true;        
       - light.turn_on:
           id: led
           brightness: 100%
@@ -693,10 +708,29 @@ media_player:
           effect: Rainbow     
       - display.page.show: responding             
     on_idle:
-      - script.execute: restore_led_strip_state
-      - script.execute: start_wake_word
-      - script.execute: reset_led
-      - display.page.show: current_time  
+     - if:
+        condition:
+          lambda: return !id(temp_va_led);
+        then:
+          - script.execute: reset_led
+        else:
+          - light.turn_off: led
+          - lambda: id(temp_va_led) = false;  
+     - if:
+        condition:
+          lambda: return id(screen_off);
+        then:
+          switch.turn_off: screen_enabled
+        else: 
+          display.page.show: current_time
+     - lambda: id(screen_off) = false;    
+     - script.execute: restore_led_strip_state
+     - if:
+          condition:
+            switch.is_on: va_enabled
+          then:
+            - script.execute: start_wake_word  
+     - display.page.show: current_time  
 
 voice_assistant:
   id: va
@@ -709,7 +743,22 @@ voice_assistant:
   noise_suppression_level: 2
   auto_gain: 31dBFS
   on_listening:
+    - if:
+        condition:
+          light.is_off: led
+        then:
+           - lambda: id(temp_va_led) = true;   
+    - if:
+        condition:
+          all:
+            - switch.is_off: screen_enabled
+            - switch.is_on: motion_activated_lights
+        then:
+           - lambda: id(screen_off) = true;
+           - switch.turn_on: screen_enabled    
     - script.execute: save_led_strip_state
+    - script.stop: motion_detected  
+    - lambda: id(temp_effect) = true;  
     - light.turn_on:
         id: led
         blue: 100%
@@ -724,6 +773,8 @@ voice_assistant:
         green: 0%        
     - display.page.show: listening    
   on_stt_vad_end:
+    - lambda: id(temp_effect) = true;  
+    - script.stop: motion_detected  
     - light.turn_on:
         id: led
         blue: 100%
@@ -738,6 +789,15 @@ voice_assistant:
         effect: "Fast Pulse"    
     - display.page.show: thinking
   on_tts_start:
+    - if:
+        condition:
+          all:
+            - switch.is_off: screen_enabled
+            - switch.is_on: motion_activated_lights
+        then:
+           - switch.turn_on: screen_enabled  
+    - lambda: id(temp_effect) = true;  
+    - script.stop: motion_detected  
     - light.turn_on:
         id: led
         effect: Rainbow Cycle
@@ -747,9 +807,6 @@ voice_assistant:
     - display.page.show: responding    
   on_end:
     # Handle the "nevermind" case where there is no announcement
-    - script.execute: reset_led
-    - script.execute: restore_led_strip_state
-    - display.page.show: current_time
     - wait_until:
         condition:
           - media_player.is_announcing:
@@ -770,6 +827,7 @@ voice_assistant:
           - micro_wake_word.start:
   on_error:
     - display.page.show: error
+    - lambda: id(temp_effect) = true; 
     - light.turn_on:
         id: led
         red: 100%
@@ -781,28 +839,51 @@ voice_assistant:
         id: led_strip
         effect: Code Red        
     - delay: 4s
-    - script.execute: reset_led
-    - script.execute: restore_led_strip_state
-    - display.page.show: current_time  
   on_client_connected:
     - if:
         condition:
-          switch.is_off: night_mode
+          all:
+           - lambda: return id(wifi_connected_once);
+           - switch.is_off: night_mode
         then:
-          - script.execute: restore_led_strip_state  
-          - script.execute: reset_led   
+          - script.execute: restore_led_strip_state
           - display.page.show: api_connected
-          - delay: 4s
-          - script.execute: start_wake_word  
+          - if:
+              condition:
+                switch.is_on: va_enabled
+              then:
+                - script.execute: start_wake_word
+                - script.execute: reset_led  
+          - delay: 4s      
           - display.page.show: current_time
+          - if:
+              condition:
+                - lambda: |-
+                   return !id(motion).has_state() || !id(motion).state;
+                - switch.is_on: motion_activated_lights
+              then: 
+                - if: 
+                    condition:
+                      switch.is_on: lights_timer_enabled
+                    then:
+                      - script.execute: light_timeout
+                    else:    
+                    - script.execute: save_led_strip_state    
+                    - switch.turn_off: screen_enabled       
+                    - light.turn_off: led    
+                    - light.turn_off: led_strip
+        
   on_client_disconnected:
       - if:
           condition:
             - wifi.connected:
             - switch.is_off: night_mode  
           then:     
+            - script.stop: motion_detected
+            - script.stop: light_timeout  
             - script.execute: save_led_strip_state
-            - script.execute: stop_wake_word              
+            - script.execute: stop_wake_word   
+            - lambda: id(temp_effect) = true;  
             - light.turn_on:
                 id: led_strip
                 red: 100%
@@ -816,12 +897,6 @@ voice_assistant:
                 blue: 0%
                 effect: Slow Pulse
             - display.page.show: api_disconnected
-          else:
-            - if: 
-                condition:
-                  wifi.connected:
-                then:
-                  - script.execute: stop_wake_word  
   on_timer_finished:
     - script.execute: stop_wake_word
     - wait_until:
@@ -903,7 +978,7 @@ number:
     unit_of_measurement: "hrs"
     optimistic: true
     restore_value: true
-    initial_value: 6.5
+    initial_value: 7.75
     min_value: 1
     max_value: 24
     step: 0.25
@@ -932,9 +1007,9 @@ binary_sensor:
     filters: 
       delayed_off: !lambda |-
           return static_cast<uint32_t>(id(off_delay).state * 1000);
-    on_state:
+    on_state_change:
       then:
-        - script.execute: motion_detected  
+        - script.execute: motion_detected        
   - platform: gpio
     pin:
       number: GPIO39
@@ -977,9 +1052,11 @@ binary_sensor:
                 - switch.toggle: motion_activated_lights   
           - if:
               condition:
-                lambda: 'return id(triple_press_action).current_option() == "Activate Voice Assistant";'
+                all:
+                 - lambda: 'return id(triple_press_action).current_option() == "Activate Voice Assistant";'
+                 - switch.is_on: va_enabled  
               then:
-                - voice_assistant.start: 
+                - voice_assistant.start:      
           - if:
               condition:
                 lambda: 'return id(triple_press_action).current_option() == "Toggle Lights and Screen";'
@@ -1025,6 +1102,11 @@ binary_sensor:
                         return id(entity_3).state;
                     data_template:
                       entity_id: "{{ target_entity }}"     
+          - if:
+              condition:
+                lambda: 'return id(triple_press_action).current_option() == "Toggle Voice Assistant";'
+              then:
+                - switch.toggle: va_enabled                          
       - timing:
           - ON for 50ms to 500ms
           - OFF for 50ms to 300ms
@@ -1048,6 +1130,13 @@ binary_sensor:
                 - switch.toggle: screen_enabled
           - if:
               condition:
+                all:
+                  - lambda: 'return id(double_press_action).current_option() == "Activate Voice Assistant";'
+                  - switch.is_on: va_enabled  
+              then:
+                - voice_assistant.start:                 
+          - if:
+              condition:
                 lambda: 'return id(double_press_action).current_option() == "Next LED Strip Effect";'
               then:
                 - light.effect.next: led_strip
@@ -1056,11 +1145,6 @@ binary_sensor:
                 lambda: 'return id(double_press_action).current_option() == "Toggle Motion Mode";'
               then:
                 - switch.toggle: motion_activated_lights   
-          - if:
-              condition:
-                lambda: 'return id(double_press_action).current_option() == "Activate Voice Assistant";'
-              then:
-                - voice_assistant.start: 
           - if:
               condition:
                 lambda: 'return id(double_press_action).current_option() == "Toggle Lights and Screen";'
@@ -1105,7 +1189,12 @@ binary_sensor:
                       target_entity: !lambda |-
                         return id(entity_3).state;
                     data_template:
-                      entity_id: "{{ target_entity }}"                              
+                      entity_id: "{{ target_entity }}"          
+          - if:
+              condition:
+                lambda: 'return id(double_press_action).current_option() == "Toggle Voice Assistant";'
+              then:
+                - switch.toggle: va_enabled          
       - timing:
           - ON for 50ms to 500ms
           - OFF for at least 400ms   # single press
@@ -1116,6 +1205,13 @@ binary_sensor:
               then:
                 - switch.turn_off: timer_ringing
               else:    
+                - if:
+                    condition:
+                      all:
+                        - lambda: 'return id(single_press_action).current_option() == "Activate Voice Assistant";'
+                        - switch.is_on: va_enabled 
+                    then:
+                      - voice_assistant.start:          
                 - if:
                     condition:
                       lambda: 'return id(single_press_action).current_option() == "Toggle LED Strip";'
@@ -1143,9 +1239,11 @@ binary_sensor:
                       - switch.toggle: motion_activated_lights   
                 - if:
                     condition:
-                      lambda: 'return id(single_press_action).current_option() == "Activate Voice Assistant";'
+                      all:
+                        - lambda: 'return id(single_press_action).current_option() == "Activate Voice Assistant";'
+                        - switch.is_on: va_enabled  
                     then:
-                      - voice_assistant.start:                      
+                      - voice_assistant.start:                        
                 - if:
                     condition:
                       lambda: 'return id(single_press_action).current_option() == "Toggle Lights and Screen";'
@@ -1190,7 +1288,12 @@ binary_sensor:
                             target_entity: !lambda |-
                               return id(entity_3).state;
                           data_template:
-                            entity_id: "{{ target_entity }}"                            
+                            entity_id: "{{ target_entity }}"         
+                - if:
+                    condition:
+                      lambda: 'return id(single_press_action).current_option() == "Toggle Voice Assistant";'
+                    then:
+                      - switch.toggle: va_enabled                                  
       - timing:
           - ON for at least 5s
           - OFF for at least 50ms   # 5 second press - reboot
@@ -1236,9 +1339,6 @@ globals:
     type: bool
     restore_value: no
     initial_value: "false"
-  - id: saved_on
-    type: bool
-    initial_value: "false"
   - id: saved_brightness
     type: float
   - id: saved_red
@@ -1247,9 +1347,13 @@ globals:
     type: float
   - id: saved_blue
     type: float
+  - id: saved_motion_delay
+    type: bool
   - id: saved_effect
     type: std::string
     initial_value: '"${effect}"'
+  - id: saved_off
+    type: bool
   - id: wifi_connected_once
     type: bool
     initial_value: "false"
@@ -1259,6 +1363,12 @@ globals:
   - id: wifi_reconnected
     type: bool
     initial_value: "false"  
+  - id: temp_effect
+    type: bool
+  - id: screen_off
+    type: bool
+  - id: temp_va_led
+    type: bool
     
 light:
   - platform: esp32_rmt_led_strip
@@ -1544,11 +1654,9 @@ script:
             switch.is_on: night_mode
           then:
             - script.execute: save_led_strip_state
-            - light.turn_off: led_strip
-            - light.turn_off: led
+            - switch.turn_off: va_enabled
             - switch.turn_off: screen_enabled
-            - voice_assistant.stop:
-            - script.execute: stop_wake_word
+            - light.turn_off: led_strip
             - delay: !lambda return (uint32_t)(id(night_mode_duration).state * 3600000);
             - switch.turn_off: night_mode
           else:
@@ -1558,6 +1666,7 @@ script:
                     - wifi.connected:
                 then:
                   - switch.turn_on: screen_enabled
+                  - lambda: id(temp_effect) = true;  
                   - display.page.show: wifi_disconnected
                   - light.turn_on:
                       id: led_strip
@@ -1579,6 +1688,7 @@ script:
                         api.connected:
                 then:
                   - switch.turn_on: screen_enabled    
+                  - lambda: id(temp_effect) = true;    
                   - display.page.show: api_disconnected
                   - light.turn_on:
                       id: led_strip
@@ -1598,14 +1708,13 @@ script:
                    - wifi.connected:
                    - api.connected:
                 then:
-                  - script.execute: reset_led
                   - script.execute: restore_led_strip_state
                   - switch.turn_on: screen_enabled
-                  - script.execute: start_wake_word
+                  - switch.turn_on: va_enabled
             - if:
                 condition:
                   all:
-                    - lambda: |
+                    - lambda: |-
                         return !id(motion).has_state() ||
                                !id(motion).state;
                     - switch.is_on: motion_activated_lights
@@ -1675,32 +1784,50 @@ script:
     then:
       - if:
           condition:
-            light.is_on: led_strip
+            all:
+              - lambda: return !id(temp_effect);  
+              - light.is_on: led_strip
           then:  
             - lambda: |-
-                bool is_on = id(led_strip).current_values.is_on();
-                id(saved_on) = is_on;
-      
-                if (is_on) {
-                  std::string effect = id(led_strip).get_effect_name();
-                  if (effect != "None") {
-                    id(saved_effect) = effect.c_str();
-                    id(saved_brightness) = id(led_strip).current_values.get_brightness();
-                  } else {
-                    id(saved_brightness) = id(led_strip).current_values.get_brightness();
-                    id(saved_red) = id(led_strip).current_values.get_red();
-                    id(saved_green) = id(led_strip).current_values.get_green();
-                    id(saved_blue) = id(led_strip).current_values.get_blue();
-                    id(saved_effect) = "None";
-                  }
-                }
+                id(saved_off) = false;
+    
+                std::string effect = id(led_strip).get_effect_name();
+                id(saved_brightness) =
+                id(led_strip).current_values.get_brightness();
 
+                if (effect != "None") {
+                id(saved_effect) = effect;
+                } else {
+                  id(saved_effect) = "None";
+                  id(saved_red) =
+                      id(led_strip).current_values.get_red();
+                  id(saved_green) =
+                      id(led_strip).current_values.get_green();
+                  id(saved_blue) =
+                      id(led_strip).current_values.get_blue();
+                  }
+          else:
+            if: 
+              condition:
+                all:
+                  - switch.is_off: motion_activated_lights
+                  - light.is_off: led_strip
+              then:
+                - lambda: id(saved_off) = true;
   - id: restore_led_strip_state      
     then:
       - if:
           condition:
-            lambda: 'return id(saved_on);'
+            all:
+              - switch.is_off: motion_activated_lights
+              - lambda: return id(saved_off);
           then:
+            - light.turn_off: led_strip
+            - lambda: id(temp_effect) = false;  
+      - if:
+          condition:
+            lambda: return !id(saved_off);
+          then:     
             - if:
                 condition:
                   lambda: 'return id(saved_effect) != "None";'
@@ -1709,6 +1836,7 @@ script:
                       id: led_strip
                       effect: !lambda 'return id(saved_effect);'
                       brightness: !lambda 'return id(saved_brightness);'
+                  - lambda: id(temp_effect) = false;      
                 else:
                   - light.turn_on:
                       id: led_strip
@@ -1717,8 +1845,24 @@ script:
                       red: !lambda 'return id(saved_red);'
                       green: !lambda 'return id(saved_green);'
                       blue: !lambda 'return id(saved_blue);'
-          else:       
-           - light.turn_on: led_strip
+                  - lambda: id(temp_effect) = false;      
+            - if:
+                condition:
+                  switch.is_on: lights_timer_enabled
+                then:
+                  - script.execute: light_timeout
+                else:    
+                  - if:
+                      condition: 
+                        binary_sensor.is_on: motion
+                      then:
+                        - script.execute: motion_detected
+                      else:    
+                        - if:
+                            condition:
+                              binary_sensor.is_off: motion
+                            then:  
+                              - light.turn_off: led_strip  
   - id: motion_detected
     then:
       - if:
@@ -1726,6 +1870,8 @@ script:
             - binary_sensor.is_on: motion
             - switch.is_on: motion_activated_lights
             - switch.is_off: night_mode  
+            - wifi.connected:
+            - api.connected:    
           then:
             - if:
                 condition:
@@ -1734,14 +1880,14 @@ script:
                   - switch.turn_on: screen_enabled             
             - if:
                 condition:
-                  light.is_off: led
+                  switch.is_on: va_enabled
                 then:
-                  - script.execute: reset_led                                   
+                  - script.execute: reset_led      
             - if:
                 condition:
                   light.is_off: led_strip
-                then:
-                  - script.execute: restore_led_strip_state
+                then:  
+                 - script.execute: restore_led_strip_state
             - if: 
                 condition:
                   switch.is_on: lights_timer_enabled
@@ -1750,7 +1896,7 @@ script:
                 else:    
                   - wait_until:
                       binary_sensor.is_off: motion
-                  - script.execute: save_led_strip_state    
+                  - script.execute: save_led_strip_state  
                   - switch.turn_off: screen_enabled       
                   - light.turn_off: led    
                   - light.turn_off: led_strip   
@@ -1758,27 +1904,46 @@ script:
     then:
       - if:
           condition:
-            light.is_off: led
+            switch.is_on: night_mode
           then:
-            - light.turn_on: 
-                id: led
-                blue: 100%
-                red: 100%
-                green: 100%
-                effect: Fast Pulse
-            - delay: 1.5s
-            - light.turn_off: led  
-          else:
-            - light.control:
-                id: led
-                blue: 100%
-                red: 100%
-                green: 100%
-                effect: Fast Pulse
-            - delay: 1.5s
-            - script.execute: reset_led
+          else:  
+            - if:
+                condition:
+                  light.is_off: led
+                then:
+                  - script.stop: motion_detected
+                  - light.turn_on: 
+                      id: led
+                      blue: 100%
+                      red: 100%
+                      green: 100%
+                      effect: Fast Pulse
+                  - delay: 1.5s
+                  - light.turn_off: led  
+                else:
+                  - light.control:
+                      id: led
+                      blue: 100%
+                      red: 100%
+                      green: 100%
+                      effect: Fast Pulse
+                  - delay: 1.5s
+                  - script.execute: reset_led
 
 switch:
+  - platform: template
+    name: "Voice Assistant"
+    id: va_enabled
+    optimistic: true
+    icon: mdi:assistant
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - script.execute: start_wake_word
+      - script.execute: reset_led 
+    turn_off_action: 
+      - voice_assistant.stop: 
+      - script.execute: stop_wake_word   
+      - light.turn_off: led  
   - platform: template
     name: "Lights Off Timer"
     id: lights_timer_enabled
@@ -1907,7 +2072,8 @@ select:
       - "Toggle Night Mode"  
       - "Toggle Entity 1"
       - "Toggle Entity 2"  
-      - "Toggle Entity 3"           
+      - "Toggle Entity 3"       
+      - "Toggle Voice Assistant"       
       - "Disabled"          
     on_value:
       then:
@@ -1937,6 +2103,7 @@ select:
       - "Toggle Entity 1"
       - "Toggle Entity 2"  
       - "Toggle Entity 3"   
+      - "Toggle Voice Assistant"        
       - "Disabled"  
     on_value:
       then:
@@ -1966,6 +2133,7 @@ select:
       - "Toggle Entity 1"
       - "Toggle Entity 2"  
       - "Toggle Entity 3"    
+      - "Toggle Voice Assistant"        
       - "Disabled"  
     on_value:
       then:
@@ -1975,7 +2143,6 @@ select:
           then:
           else:
             - script.execute: confirm_button_action_change    
-             
 text:
   - platform: template
     name: "Home Assistant Action Entity 1"

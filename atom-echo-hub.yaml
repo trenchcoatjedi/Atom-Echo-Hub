@@ -18,7 +18,7 @@ esp32:
 api:
   encryption:
     key: super_secret_encryption_key  # Generate real encryption key or use secrets.yaml
-  
+
 preferences:
   id: prefs
   flash_write_interval: 24h
@@ -86,7 +86,25 @@ wifi:
                         - script.execute: reset_led  
                   - script.execute: restore_led_strip_state
                   - delay: 4s  
-                  - display.page.show: current_time  
+                  - display.page.show: current_time 
+                  - if:
+                      condition:
+                        - lambda: |-
+                           return !id(motion).has_state() || 
+                                  !id(motion).state;
+                        - switch.is_on: motion_activated_lights
+                      then: 
+                        - if: 
+                            condition:
+                              switch.is_on: lights_timer_enabled
+                            then:
+                              - script.execute: light_timeout
+                            else:    
+                            - script.execute: save_led_strip_state    
+                            - switch.turn_off: screen_enabled       
+                            - light.turn_off: led    
+                            - light.turn_off: led_strip
+              
       - lambda: |-
           if (id(wifi_disconnected_after_connect)) {
             id(wifi_reconnected) = true;
@@ -141,11 +159,12 @@ esphome:
             red: 100%
             green: 100%
             blue: 100%
-        - delay: 70s
+        - delay: 90s
         - if:
             condition:
               all: 
-                - lambda:  return !id(motion).has_state() || !id(motion).state;
+                - lambda:  return !id(motion).has_state() || 
+                                  !id(motion).state;
                 - switch.is_on: motion_activated_lights
                 - wifi.connected:
                 - api.connected:
@@ -730,7 +749,7 @@ media_player:
             switch.is_on: va_enabled
           then:
             - script.execute: start_wake_word  
-     - display.page.show: current_time  
+     - display.page.show: current_time    
 
 voice_assistant:
   id: va
@@ -806,6 +825,10 @@ voice_assistant:
         effect: Rainbow     
     - display.page.show: responding    
   on_end:
+    - wait_until:
+        condition:
+          lambda: return !id(va_had_error);
+        timeout: 5s  
     # Handle the "nevermind" case where there is no announcement
     - wait_until:
         condition:
@@ -826,19 +849,49 @@ voice_assistant:
           - lambda: id(va).set_use_wake_word(false);
           - micro_wake_word.start:
   on_error:
-    - display.page.show: error
-    - lambda: id(temp_effect) = true; 
-    - light.turn_on:
-        id: led
-        red: 100%
-        green: 0%
-        blue: 0%
-        brightness: 100%
-        effect: none
-    - light.turn_on:
-        id: led_strip
-        effect: Code Red        
-    - delay: 4s
+    - lambda: id (va_had_error) = true;  
+    - if:
+        condition:
+          lambda: return code == "stt-no-text-recognized";
+        then:      
+          - display.page.show: error
+          - lambda: id(temp_effect) = true; 
+          - light.turn_on:
+              id: led
+              red: 100%
+              green: 0%
+              blue: 0%
+              brightness: 100%
+              effect: Slow Pulse
+          - light.turn_on:
+              id: led_strip
+              effect: Code Red        
+          - delay: 4s
+          - if:
+              condition:
+                lambda: return !id(temp_va_led);
+              then:
+                - script.execute: reset_led
+              else:
+                - light.turn_off: led
+                - lambda: id(temp_va_led) = false;  
+          - if:
+              condition:
+                lambda: return id(screen_off);
+              then:
+                switch.turn_off: screen_enabled
+              else: 
+                display.page.show: current_time
+          - lambda: id(screen_off) = false;    
+          - script.execute: restore_led_strip_state
+          - if:
+                condition:
+                  switch.is_on: va_enabled
+                then:
+                  - script.execute: start_wake_word  
+          - display.page.show: current_time                 
+          - lambda: id (va_had_error) = false;       
+          
   on_client_connected:
     - if:
         condition:
@@ -859,7 +912,8 @@ voice_assistant:
           - if:
               condition:
                 - lambda: |-
-                   return !id(motion).has_state() || !id(motion).state;
+                   return !id(motion).has_state() || 
+                          !id(motion).state;
                 - switch.is_on: motion_activated_lights
               then: 
                 - if: 
@@ -1369,6 +1423,8 @@ globals:
     type: bool
   - id: temp_va_led
     type: bool
+  - id: va_had_error
+    type: bool
     
 light:
   - platform: esp32_rmt_led_strip
@@ -1786,7 +1842,7 @@ script:
           condition:
             all:
               - lambda: return !id(temp_effect);  
-              - light.is_on: led_strip
+              - light.is_on: led_strip  
           then:  
             - lambda: |-
                 id(saved_off) = false;
@@ -1810,10 +1866,12 @@ script:
             if: 
               condition:
                 all:
-                  - switch.is_off: motion_activated_lights
-                  - light.is_off: led_strip
+                 - light.is_off: led_strip
+                 - switch.is_off: motion_activated_lights  
               then:
                 - lambda: id(saved_off) = true;
+              else:    
+                 
   - id: restore_led_strip_state      
     then:
       - if:
@@ -2143,6 +2201,7 @@ select:
           then:
           else:
             - script.execute: confirm_button_action_change    
+             
 text:
   - platform: template
     name: "Home Assistant Action Entity 1"
